@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Xem trước</title></head>
+<body>
+<script>
+  // Khung xem trước HTML/CSS của trang Luyện code. Trang cha gửi mã HTML qua postMessage.
+  // Khung chạy trong iframe sandbox (không cùng nguồn) nên không đọc được token hay dữ liệu của website.
+  window.addEventListener('message', function (e) { document.open(); document.write(String(e.data || '')); document.close(); }, { once: true });
+  parent.postMessage('khung-san-sang', '*');
+</script>
+</body></html>

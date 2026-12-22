@@ -10,6 +10,7 @@ const payment = require('../services/payment.service');
 const learning = require('../services/learning.service');
 const admin = require('../services/admin.service');
 const market = require('../services/marketplace.service');
+const thi = require('../services/contest.service');
 const db = require('../config/db');
 
 const ip = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '127.0.0.1').split(',')[0].replace('::ffff:', '').replace('::1', '127.0.0.1');
@@ -79,6 +80,7 @@ module.exports = {
       const qs = new URLSearchParams({ maDH: kq.maDH || '', ...(kq.hopLe ? {} : { loi: 'chu-ky' }), ...(kq.thatBai ? { maLoi: kq.maPhanHoi } : {}), ...(kq.canHoTro ? { canHoTro: '1' } : {}) });
       res.redirect(`${env.clientUrl}/thanh-toan/ket-qua?${qs}`);
     },
+    giaLap: async (req, res) => ok(res, await payment.thanhToanGiaLap(req.user, req.body)),
     ipn: async (req, res) => {
       try { res.json(await payment.xuLyIpn(req.query)); } catch (err) { console.error(err); res.json({ RspCode: '99', Message: 'Unknown error' }); }
     },
@@ -118,6 +120,7 @@ module.exports = {
     dsDonHang: async (req, res) => ok(res, await admin.dsDonHang(req.query)),
     xacNhanCK: async (req, res) => { await admin.xacNhanChuyenKhoan(req.user, req.params.maDH, req.body.maThamChieu); ok(res, { message: 'Đã xác nhận chuyển khoản và cấp quyền học.' }); },
     doiSoat: async (req, res) => ok(res, await admin.doiSoat()),
+    tienVeTre: async (req, res) => { await admin.ghiNhanTienVeTre(req.user, req.params.maDH.trim(), req.body.maThamChieu); ok(res, await admin.doiSoat()); },
     kichHoatDon: async (req, res) => { await admin.kichHoatDonDaTra(req.user, req.params.maDH); ok(res, await admin.doiSoat()); },
     hoanTienThua: async (req, res) => { await admin.daHoanTienThua(req.user, Number(req.params.maGD), req.body.maThamChieu); ok(res, await admin.doiSoat()); },
     danhDauDoiSoat: async (req, res) => { await admin.danhDauDoiSoat(req.user, Number(req.params.maGD), req.body.ketQua === 'LECH' ? 'LECH' : 'KHOP'); ok(res, await admin.doiSoat()); },
@@ -138,11 +141,23 @@ module.exports = {
     doanhThuGV: async (req, res) => ok(res, await market.doanhThuGiangVien(req.user, req.q && req.q.thang)),
     chiaSe: async (req, res) => ok(res, await market.tongHopChiaSe(req.q && req.q.thang)),
     chotThang: async (req, res) => ok(res, await market.chotThang(req.user, req.params.thang)),
+    loaiLuotHoc: async (req, res) => ok(res, await market.loaiLuotHoc(req.user, req.params.thang, req.body)),
     daTraGV: async (req, res) => ok(res, await market.daTraGiangVien(req.user, req.params.thang, Number(req.params.maGV), req.body.maThamChieu)),
     hoatDong: async (req, res) => ok(res, await market.dsHoatDong(req.user)),
     giaHoiVien: async (req, res) => ok(res, await market.giaHoiVien()),
-    hoatDongQTV: async (req, res) => ok(res, await market.dsHoatDongQTV()),
-    taoHoatDong: async (req, res) => ok(res, await market.luuHoatDong(req.user, null, req.body), 201),
-    suaHoatDong: async (req, res) => ok(res, await market.luuHoatDong(req.user, Number(req.params.maHD), req.body)),
+    hoatDongQTV: async (req, res) => ok(res, { hoatDong: await market.dsHoatDongQTV(), quyGiai: await thi.quyGiaiThuong() }),
+    taoHoatDong: async (req, res) => ok(res, { hoatDong: await market.luuHoatDong(req.user, null, req.body), quyGiai: await thi.quyGiaiThuong() }, 201),
+    suaHoatDong: async (req, res) => ok(res, { hoatDong: await market.luuHoatDong(req.user, Number(req.params.maHD), req.body), quyGiai: await thi.quyGiaiThuong() }),
+  },
+  thi: {
+    chiTiet: async (req, res) => ok(res, await thi.chiTietCuocThi(req.user, Number(req.params.maHD))),
+    nopBai: async (req, res) => ok(res, await thi.nopBai(req.user, Number(req.params.maHD), req.body)),
+    gvDs: async (req, res) => ok(res, await thi.gvDsCuocThi(req.user)),
+    gvTao: async (req, res) => ok(res, await thi.gvLuuCuocThi(req.user, null, req.body), 201),
+    gvSua: async (req, res) => ok(res, await thi.gvLuuCuocThi(req.user, Number(req.params.maHD), req.body)),
+    baiNop: async (req, res) => ok(res, await thi.gvDsBaiNop(req.user, Number(req.params.maHD))),
+    cham: async (req, res) => ok(res, await thi.gvChamBai(req.user, Number(req.params.maBN), req.body)),
+    duyet: async (req, res) => ok(res, await thi.qtvDuyetCuocThi(req.user, Number(req.params.maHD), req.body)),
+    traoThuong: async (req, res) => ok(res, await thi.qtvTraoThuong(req.user, Number(req.params.maBN), req.body)),
   },
 };

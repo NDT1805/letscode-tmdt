@@ -86,7 +86,9 @@ function DoiSoatTab({ chiCK }) {
   const goi = useGoi();
   const { data, setData, loi } = useApi('/admin/reconcile');
   const [ref, setRef] = useState({});
+  const [tre, setTre] = useState({ maDH: '', ref: '' });
   if (!data) return <Tai loi={loi} data={data} />;
+  const ghiTre = (e) => { e.preventDefault(); goi(() => api.post(`/admin/orders/${encodeURIComponent(tre.maDH.trim())}/late-transfer`, { maThamChieu: tre.ref.trim() }), 'Đã ghi nhận khoản tiền. Chọn Kích hoạt đơn hoặc Đã hoàn tiền ở danh sách bên dưới.', (r) => { setData(r.data); setTre({ maDH: '', ref: '' }); }); };
   const xacNhan = (maDH) => goi(() => api.post(`/admin/orders/${maDH}/confirm-transfer`, { maThamChieu: ref[maDH] || '' }), `Đã xác nhận đơn ${maDH}.`, async () => setData((await api.get('/admin/reconcile')).data));
   const danhDau = (maGD, ketQua) => goi(() => api.post(`/admin/transactions/${maGD}/reconcile`, { ketQua }), 'Đã cập nhật đối soát.', (r) => setData(r.data));
   const kichHoat = (maDH) => window.confirm(`Xác nhận đã nhận đủ tiền và kích hoạt đơn ${maDH}? Học viên sẽ vào học được ngay.`)
@@ -110,6 +112,15 @@ function DoiSoatTab({ chiCK }) {
       </section>
       {!chiCK && (
         <>
+          <section>
+            <h2 className="mb-2 font-black">Tiền chuyển khoản về trễ hoặc chuyển hai lần</h2>
+            <p className="mb-3 text-sm text-slate-500">Sao kê có tiền nhưng đơn đã hủy hoặc đã thanh toán trước đó: ghi nhận tại đây, rồi kích hoạt đơn hoặc hoàn tiền.</p>
+            <form onSubmit={ghiTre} className="flex flex-wrap gap-2">
+              <input className="input w-60 font-mono" required placeholder="Mã đơn (nội dung CK)" aria-label="Mã đơn" value={tre.maDH} onChange={(e) => setTre({ ...tre, maDH: e.target.value })} />
+              <input className="input w-60" required minLength={3} placeholder="Mã tham chiếu sao kê" aria-label="Mã tham chiếu sao kê" value={tre.ref} onChange={(e) => setTre({ ...tre, ref: e.target.value })} />
+              <button className="btn-dark">Ghi nhận tiền</button>
+            </form>
+          </section>
           <section>
             <h2 className="mb-2 font-black">Giao dịch cần xử lý ({data.lech.length})</h2>
             {data.lech.length === 0 ? <p className="rounded-xl bg-green-50 p-4 text-sm font-semibold text-green-700">Không có giao dịch lệch. Đơn hàng và giao dịch đang khớp nhau.</p> : (
@@ -326,13 +337,16 @@ export function AuditLog() {
   );
 }
 
-// ===== Hoạt động hội viên (thi đấu, hội thảo – bản sơ bộ) =====
-const HD_TRONG = { tieuDe: '', loai: 'THI_DAU', moTa: '', batDau: '', link: '', giaiThuong: '', trangThai: 'MO' };
+// ===== Hoạt động Premium: hội thảo (QTV tạo, có link) và cuộc thi lập trình (GV ra đề, QTV duyệt, trao thưởng từ quỹ) =====
+const HD_TRONG = { tieuDe: '', loai: 'HOI_THAO', moTa: '', batDau: '', link: '', giaiThuong: '', trangThai: 'MO' };
 const dtLocal = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
+const DUYET = { CHO_DUYET: ['Chờ duyệt', 'bg-amber-100 text-amber-800'], DA_DUYET: ['Đã duyệt', 'bg-green-100 text-green-800'], TU_CHOI: ['Bị từ chối', 'bg-red-100 text-red-700'] };
 export function Activities() {
   const goi = useGoi();
-  const { data, setData, loi } = useApi('/admin/activities');
+  const { data, setData, loi, tai } = useApi('/admin/activities');
   const [f, setF] = useState(null);
+  const [xem, setXem] = useState(null);
+  const [lyDo, setLyDo] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const luu = (e) => {
     e.preventDefault();
@@ -340,15 +354,18 @@ export function Activities() {
     body.batDau = new Date(f.batDau).toISOString();
     goi(() => (maHD ? api.put(`/admin/activities/${maHD}`, body) : api.post('/admin/activities', body)), 'Đã lưu hoạt động.', (r) => { setData(r.data); setF(null); });
   };
+  const duyet = (maHD, ok) => goi(() => api.post(`/admin/activities/${maHD}/review`, ok ? { duyet: true } : { duyet: false, lyDo }), ok ? 'Đã duyệt, đề thi hiện cho học viên Premium.' : 'Đã từ chối và báo giảng viên.', () => { setXem(null); setLyDo(''); tai(); });
+  const q = data?.quyGiai;
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between"><PageTitle sub="Chỉ hội viên Premium thấy đường link tham gia">Hoạt động hội viên</PageTitle><button className="btn-primary" onClick={() => setF(HD_TRONG)}>+ Thêm hoạt động</button></div>
+      <div className="flex items-start justify-between gap-3"><PageTitle sub="Hội thảo: chỉ học viên Premium thấy link. Cuộc thi: giảng viên ra đề, quản trị viên duyệt rồi mới hiện.">Hoạt động Premium</PageTitle><button className="btn-primary shrink-0" onClick={() => setF(HD_TRONG)}>+ Thêm hội thảo</button></div>
+      {q && <p className="rounded-xl bg-purple-50 p-3 text-sm text-purple-900">Quỹ giải thưởng (20% tiền Premium): lũy kế {so(q.luyKe)} đ, đã trao {so(q.daTrao)} đ, <b>còn lại {so(q.conLai)} đ</b>.</p>}
       {f && (
         <form onSubmit={luu} className="card grid gap-3 p-5 sm:grid-cols-2">
           <div className="sm:col-span-2"><label className="label">Tiêu đề</label><input className="input" required value={f.tieuDe} onChange={set('tieuDe')} /></div>
-          <div><label className="label">Loại</label><select className="input" value={f.loai} onChange={set('loai')}><option value="THI_DAU">Thi đấu lập trình</option><option value="HOI_THAO">Hội thảo trực tuyến</option></select></div>
+          <div><label className="label">Loại</label><select className="input" value={f.loai} onChange={set('loai')}><option value="HOI_THAO">Hội thảo trực tuyến</option><option value="THI_DAU">Thi đấu trên trang ngoài</option></select></div>
           <div><label className="label">Bắt đầu</label><input className="input" type="datetime-local" required value={f.batDau} onChange={set('batDau')} /></div>
-          <div className="sm:col-span-2"><label className="label">Đường link (trang thi đấu hoặc phòng họp)</label><input className="input" type="url" required value={f.link} onChange={set('link')} placeholder="https://..." /></div>
+          <div className="sm:col-span-2"><label className="label">Đường link (phòng họp hoặc trang thi đấu)</label><input className="input" type="url" required value={f.link} onChange={set('link')} placeholder="https://..." /></div>
           <div className="sm:col-span-2"><label className="label">Giải thưởng</label><input className="input" value={f.giaiThuong || ''} onChange={set('giaiThuong')} /></div>
           <div className="sm:col-span-2"><label className="label">Mô tả</label><textarea className="input" rows={3} value={f.moTa || ''} onChange={set('moTa')} /></div>
           <div><label className="label">Trạng thái</label><select className="input" value={f.trangThai} onChange={set('trangThai')}><option value="MO">Mở</option><option value="DONG">Đóng</option></select></div>
@@ -356,14 +373,39 @@ export function Activities() {
         </form>
       )}
       <Tai loi={loi} data={data} />
+      {xem && (
+        <div className="card space-y-3 border-amber-300 p-5">
+          <p className="font-bold text-slate-900">Duyệt đề: {xem.TieuDe} <span className="font-normal text-slate-500">– GV {xem.TenGV}</span></p>
+          <p className="text-sm text-slate-600">{ngayGio(xem.BatDau)} → {ngayGio(xem.HanNop)} · tổng thưởng {so(xem.QuyThuong)} đ · {xem.GiaiThuong}</p>
+          <pre className="whitespace-pre-wrap rounded-lg bg-slate-50 p-3 text-sm text-slate-800">{xem.DeBai}</pre>
+          <div className="flex flex-wrap items-end gap-2">
+            <button className="btn-primary" onClick={() => duyet(xem.MaHD, true)}>Duyệt</button>
+            <div className="min-w-[240px] flex-1"><label className="label" htmlFor="lydo">Lý do từ chối (ít nhất 10 ký tự)</label><input id="lydo" className="input" value={lyDo} onChange={(e) => setLyDo(e.target.value)} /></div>
+            <button className="btn-outline" disabled={lyDo.trim().length < 10} onClick={() => duyet(xem.MaHD, false)}>Từ chối</button>
+            <button className="btn-ghost" onClick={() => setXem(null)}>Đóng</button>
+          </div>
+        </div>
+      )}
       {data && (
         <Bang>
-          <thead><tr><th>Hoạt động</th><th>Loại</th><th>Bắt đầu</th><th>Giải thưởng</th><th>Trạng thái</th><th /></tr></thead>
-          <tbody>{data.map((h) => (
-            <tr key={h.MaHD}><td className="font-semibold">{h.TieuDe}<p className="font-normal text-xs text-slate-400 break-all">{h.Link}</p></td><td>{h.Loai === 'THI_DAU' ? 'Thi đấu' : 'Hội thảo'}</td>
-              <td className="whitespace-nowrap">{ngayGio(h.BatDau)}</td><td className="max-w-[200px] text-xs">{h.GiaiThuong || '—'}</td><td>{h.TrangThai === 'MO' ? 'Mở' : 'Đóng'}</td>
-              <td><button className="font-semibold text-blue-600" onClick={() => setF({ maHD: h.MaHD, tieuDe: h.TieuDe, loai: h.Loai, moTa: h.MoTa || '', batDau: dtLocal(h.BatDau), link: h.Link, giaiThuong: h.GiaiThuong || '', trangThai: h.TrangThai })}>Sửa</button></td></tr>
-          ))}</tbody>
+          <thead><tr><th>Hoạt động</th><th>Loại</th><th>Thời gian</th><th>Duyệt</th><th>Trạng thái</th><th /></tr></thead>
+          <tbody>{data.hoatDong.map((h) => {
+            const laThi = !!h.DeBai;
+            return (
+              <tr key={h.MaHD}>
+                <td className="font-semibold">{h.TieuDe}{laThi ? <p className="text-xs font-normal text-slate-500">GV {h.TenGV} · {h.SoBaiNop} bài nộp · thưởng {so(h.QuyThuong)} đ</p> : <p className="break-all text-xs font-normal text-slate-400">{h.Link}</p>}</td>
+                <td>{laThi ? 'Thi trên web' : h.Loai === 'THI_DAU' ? 'Thi trang ngoài' : 'Hội thảo'}</td>
+                <td className="whitespace-nowrap text-xs">{ngayGio(h.BatDau)}{h.HanNop && <><br />→ {ngayGio(h.HanNop)}</>}</td>
+                <td><Badge map={DUYET} value={h.TrangThaiDuyet} /></td>
+                <td>{h.TrangThai === 'MO' ? 'Mở' : 'Đóng'}</td>
+                <td className="whitespace-nowrap">
+                  {laThi && h.TrangThaiDuyet === 'CHO_DUYET' && <button className="font-semibold text-amber-700" onClick={() => { setXem(h); setLyDo(''); }}>Xem đề, duyệt</button>}
+                  {laThi && h.TrangThaiDuyet === 'DA_DUYET' && <Link className="font-semibold text-blue-600" to={`/quan-tri/hoat-dong/${h.MaHD}`}>Bài nộp, trao thưởng</Link>}
+                  {!laThi && <button className="font-semibold text-blue-600" onClick={() => setF({ maHD: h.MaHD, tieuDe: h.TieuDe, loai: h.Loai, moTa: h.MoTa || '', batDau: dtLocal(h.BatDau), link: h.Link || '', giaiThuong: h.GiaiThuong || '', trangThai: h.TrangThai })}>Sửa</button>}
+                </td>
+              </tr>
+            );
+          })}</tbody>
         </Bang>
       )}
     </div>

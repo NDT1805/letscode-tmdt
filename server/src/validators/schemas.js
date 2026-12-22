@@ -21,7 +21,9 @@ const email = J.string().trim().lowercase().email({ tlds: { allow: false } }).ma
 // QĐ10: tối thiểu 8 ký tự, có chữ và số
 const matKhau = J.string().min(8).max(72).pattern(/^(?=.*[A-Za-z])(?=.*\d).+$/).label('Mật khẩu')
   .messages({ 'string.pattern.base': 'Mật khẩu phải có cả chữ và số.' });
-const soDienThoai = J.string().trim().pattern(/^0\d{9,10}$/).allow('', null).label('Số điện thoại');
+// Nhận cả "090 123 4567", "090.123.4567", "+84901234567" rồi đưa về dạng 0901234567
+const soDienThoai = J.string().trim().replace(/[\s.()-]/g, '').replace(/^\+?84(?=\d{9,10}$)/, '0').pattern(/^0\d{9,10}$/).allow('', null).label('Số điện thoại')
+  .messages({ 'string.pattern.base': 'Số điện thoại phải có 10 đến 11 chữ số và bắt đầu bằng 0.' });
 
 const s = {
   dangKy: J.object({
@@ -39,6 +41,7 @@ const s = {
     resetToken: J.string().required().label('Phiên đặt lại mật khẩu'), matKhauMoi: matKhau.required().label('Mật khẩu mới'),
     xacNhanMatKhau: J.any().valid(J.ref('matKhauMoi')).required().strip().label('Nhập lại mật khẩu').messages({ 'any.only': 'Mật khẩu nhập lại không trùng khớp.' }),
   }),
+  thanhToanGiaLap: J.object({ thamSo: J.object().pattern(J.string().pattern(/^vnp_\w{1,40}$/), J.string().max(500)).required(), thanhCong: J.boolean().required() }),
   capNhatHoSo: J.object({ hoTen: J.string().trim().min(2).max(100).required().label('Họ tên'), soDienThoai }),
   doiMatKhau: J.object({ matKhauCu: J.string().required().label('Mật khẩu cũ'), matKhauMoi: matKhau.required() }),
 
@@ -178,6 +181,32 @@ s.duyetKhoa = J.object({
   duyet: J.boolean().required(),
   lyDo: J.when('duyet', { is: false, then: J.string().trim().min(10).max(500).required().label('Lý do từ chối'), otherwise: J.any().strip() }),
 });
+// QTV loại (kèm lý do) hoặc khôi phục lượt học khi rà soát quỹ giảng viên
+s.raSoatLuot = J.object({
+  maND: J.number().integer().positive().required(),
+  maGV: J.number().integer().positive().required(),
+  loai: J.boolean().required(),
+  lyDo: J.when('loai', { is: true, then: J.string().trim().min(10).max(500).required().label('Lý do loại lượt học'), otherwise: J.any().strip() }),
+});
+s.cuocThi = J.object({
+  tieuDe: J.string().trim().min(5).max(200).required().label('Tên cuộc thi'),
+  moTa: J.string().allow('').max(1000).label('Giới thiệu ngắn'),
+  deBai: J.string().trim().min(20).max(10000).required().label('Đề bài'),
+  ngonNgu: J.string().valid('python', 'cpp', 'javascript').required().label('Ngôn ngữ'),
+  batDau: J.date().required().label('Thời gian bắt đầu'),
+  hanNop: J.date().required().label('Hạn nộp bài'),
+  quyThuong: J.number().integer().min(0).max(100000000).required().label('Tổng tiền thưởng'),
+  giaiThuong: J.string().trim().allow('').max(200).label('Cơ cấu giải'),
+});
+s.nopBaiThi = J.object({
+  ngonNgu: J.string().valid('python', 'cpp', 'javascript').required().label('Ngôn ngữ'),
+  code: J.string().trim().min(1).max(50000).required().label('Bài làm'),
+});
+s.chamBaiThi = J.object({
+  diem: J.number().integer().min(0).max(100).required().label('Điểm'),
+  nhanXet: J.string().trim().allow('').max(500).label('Nhận xét'),
+});
+s.traoThuong = J.object({ tienThuong: J.number().integer().min(1000).max(100000000).required().label('Tiền thưởng') });
 s.hoatDong = J.object({
   tieuDe: J.string().trim().min(5).max(200).required().label('Tiêu đề'),
   loai: J.string().valid('THI_DAU', 'HOI_THAO').required().label('Loại hoạt động'),

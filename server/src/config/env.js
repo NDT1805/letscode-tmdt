@@ -35,4 +35,14 @@ const env = {
   isProduction: process.env.NODE_ENV === 'production',
 };
 
+// Cổng VNPAY giả lập cho bản demo chạy không cần Internet: tự bật khi chưa có mã VNPAY trong .env.
+// VNPAY_GIA_LAP=true ép bật, =false ép tắt. Môi trường thật (NODE_ENV=production) luôn tắt.
+const coMaVnpay = !!(env.vnpay.tmnCode && env.vnpay.hashSecret);
+env.vnpay.giaLap = !env.isProduction && (process.env.VNPAY_GIA_LAP ? process.env.VNPAY_GIA_LAP === 'true' : !coMaVnpay);
+if (env.vnpay.giaLap) {
+  env.vnpay.tmnCode = 'GIALAP01';
+  env.vnpay.hashSecret = require('crypto').createHash('sha256').update(`vnpay-gia-lap:${env.jwtSecret}`).digest('hex');
+  env.vnpay.payUrl = `${env.clientUrl}/cong-thanh-toan-gia-lap`;
+}
+
 module.exports = env;

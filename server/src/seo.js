@@ -40,7 +40,7 @@ async function metaChoDuongDan(p) {
   if (RIENG_TU.some((x) => p.startsWith(x))) return { ...macDinh, noindex: true };
   if (p === '/khoa-hoc') return { ...macDinh, title: `Khóa học lập trình trực tuyến | ${TEN}`, desc: 'Tìm khóa học lập trình theo danh mục, trình độ, giá và đánh giá. Xem thử bài học miễn phí trước khi mua.' };
   if (p === '/luyen-code') return { ...macDinh, title: `Luyện code trực tuyến C++, Python, JavaScript | ${TEN}`, desc: 'Viết và chạy code C++, Python, JavaScript, HTML/CSS ngay trên trình duyệt, không cần cài đặt.' };
-  if (p === '/hoi-vien') return { ...macDinh, title: `Hội viên Premium | ${TEN}`, desc: 'Giảm 10% mọi khóa học, tham gia thi lập trình và hội thảo trực tuyến với gói hội viên Premium.' };
+  if (p === '/hoi-vien') return { ...macDinh, title: `Học viên Premium | ${TEN}`, desc: 'Giảm 10% mọi khóa học, tham gia thi lập trình và hội thảo trực tuyến với gói học viên Premium.' };
   if (p === '/chinh-sach') return { ...macDinh, title: `Chính sách và điều khoản | ${TEN}`, desc: 'Giá, thanh toán, quyền truy cập khóa học, hoàn tiền 7 ngày, bảo vệ dữ liệu cá nhân và cách khiếu nại tại LET\'S CODE.' };
   let m = p.match(/^\/danh-muc\/([a-z0-9-]+)$/);
   if (m) {

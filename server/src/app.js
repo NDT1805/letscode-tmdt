@@ -30,7 +30,7 @@ const helmetChung = helmet({
       scriptSrc: ["'self'"],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
-      imgSrc: ["'self'", 'data:', 'https://img.vietqr.io', 'https://i.ytimg.com'],
+      imgSrc: ["'self'", 'data:', 'https://i.ytimg.com'],
       frameSrc: ["'self'", 'https://www.youtube.com', 'https://www.youtube-nocookie.com'],
       connectSrc: ["'self'"],
     },

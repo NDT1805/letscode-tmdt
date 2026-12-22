@@ -6,6 +6,8 @@ const { ghiNhatKy } = require('../utils/audit');
 const { guiEmail } = require('../utils/mailer');
 const { fmt } = require('../utils/money');
 const { layNhieu } = require('../utils/params');
+const AppError = require('../utils/AppError');
+const { vnpDate } = require('../utils/time');
 
 /**
  * Hoàn tất đơn trong MỘT giao dịch CSDL: giao dịch "Thành công", đơn "Đã thanh toán", cấp quyền học
@@ -134,9 +136,32 @@ async function xuLyIpn(query) {
   return { RspCode: '02', Message: 'Order already confirmed' };
 }
 
+// Cổng giả lập (bản demo): thay trang nhập thẻ của VNPAY. Kiểm tra yêu cầu thanh toán đã ký, tạo kết quả có chữ ký
+// rồi đưa vào ĐÚNG hàm xuLyIpn ở trên, nên chữ ký, mã đơn, số tiền, chống xử lý hai lần đều được kiểm tra như thật.
+async function thanhToanGiaLap(user, { thamSo, thanhCong }) {
+  if (!env.vnpay.giaLap) throw AppError.notFound('Cổng thanh toán giả lập đang tắt.');
+  if (!vnpay.kiemTraChuKy(thamSo, env.vnpay.hashSecret)) throw AppError.badRequest('Yêu cầu thanh toán không hợp lệ (sai chữ ký).', 'SAI_CHU_KY');
+  const maDH = vnpay.maDonTuTxnRef(thamSo.vnp_TxnRef);
+  const don = await db.queryOne('SELECT * FROM DonHang WHERE MaDH = ? AND MaND = ?', [maDH, user.MaND]);
+  if (!don) throw AppError.notFound('Không tìm thấy đơn hàng.');
+  if (don.TrangThai !== 'CHO_THANH_TOAN') return { maDH }; // đã xử lý rồi (bấm lại, mở lại trang cũ)
+  if (new Date(don.HetHanLuc) < new Date()) throw AppError.badRequest('Đơn hàng đã hết hạn thanh toán.', 'DON_KHONG_CHO');
+  const kq = {
+    vnp_TmnCode: env.vnpay.tmnCode, vnp_TxnRef: thamSo.vnp_TxnRef, vnp_Amount: thamSo.vnp_Amount, vnp_OrderInfo: thamSo.vnp_OrderInfo,
+    vnp_BankCode: 'GIALAP', vnp_PayDate: vnpDate(new Date()),
+    // Mã giao dịch sinh từ mã lượt thanh toán: bấm hai lần vẫn ra một mã nên không bị ghi nhận hai lần
+    vnp_TransactionNo: thanhCong ? `GL${thamSo.vnp_TxnRef}` : '0',
+    vnp_ResponseCode: thanhCong ? '00' : '24', vnp_TransactionStatus: thanhCong ? '00' : '02',
+  };
+  kq.vnp_SecureHash = vnpay.hmacSha512(env.vnpay.hashSecret, vnpay.sapXepVaMaHoa(kq));
+  const r = await xuLyIpn(kq);
+  if (!['00', '02'].includes(r.RspCode)) throw AppError.badRequest(`Cổng thanh toán từ chối giao dịch (mã ${r.RspCode}).`);
+  return thanhCong ? { maDH } : { maDH, maLoi: '24' };
+}
+
 // Gọi API truy vấn giao dịch của VNPAY (server-to-server)
 async function truyVanVnpay(gd, ipAddr = '127.0.0.1') {
-  if (!vnpayDaCauHinh()) return null;
+  if (!vnpayDaCauHinh() || env.vnpay.giaLap) return null;
   let goc = {};
   try { goc = JSON.parse(gd.DuLieuGoc || '{}'); } catch { goc = {}; }
   if (!goc.txnRef || !goc.createDate) return null;
@@ -198,7 +223,8 @@ async function xuLyTraVe(query, ipAddr) {
 async function thongTinQr(don) {
   const p = await layNhieu(['NGAN_HANG_BIN', 'SO_TAI_KHOAN', 'TEN_TAI_KHOAN']);
   const noiDung = don.MaDH;
-  const url = `https://img.vietqr.io/image/${p.NGAN_HANG_BIN}-${p.SO_TAI_KHOAN}-compact2.png?amount=${don.TongTien}&addInfo=${encodeURIComponent(noiDung)}&accountName=${encodeURIComponent(p.TEN_TAI_KHOAN)}`;
+  // Bản demo dùng ảnh QR mẫu có sẵn trong máy (không cần Internet, không phải tài khoản thật).
+  const url = '/images/qr-demo.png';
   return { anhQr: url, nganHang: p.NGAN_HANG_BIN, soTaiKhoan: p.SO_TAI_KHOAN, tenTaiKhoan: p.TEN_TAI_KHOAN, soTien: don.TongTien, noiDung };
 }
 
@@ -225,4 +251,4 @@ async function huyDonQuaHan() {
   return qua.length;
 }
 
-module.exports = { hoanTatDon, xuLyIpn, xuLyTraVe, truyVanVnpay, thongTinQr, huyDonQuaHan, vnpayDaCauHinh, guiHoaDon };
+module.exports = { thanhToanGiaLap, hoanTatDon, xuLyIpn, xuLyTraVe, truyVanVnpay, thongTinQr, huyDonQuaHan, vnpayDaCauHinh, guiHoaDon };

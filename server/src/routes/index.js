@@ -52,6 +52,7 @@ r.post('/orders/:maDH/cancel', requireAuth, c.order.huy);
 r.post('/orders/:maDH/refund', requireAuth, validate(s.yeuCauHoan), c.order.hoanTien);
 r.get('/payments/vnpay/return', c.payment.traVe);
 r.get('/payments/vnpay/ipn', c.payment.ipn);
+r.post('/payments/vnpay/gia-lap', requireAuth, validate(s.thanhToanGiaLap), c.payment.giaLap); // chỉ chạy ở bản demo
 
 // Học tập
 r.get('/my-courses', requireAuth, c.learning.cuaToi);
@@ -64,7 +65,14 @@ r.get('/lessons/:maBH/comments', requireAuth, c.learning.binhLuan);
 r.post('/lessons/:maBH/comments', requireAuth, validate(s.binhLuan), c.learning.themBinhLuan);
 r.get('/certificates/:ma', c.learning.chungNhan);
 r.get('/activities', optionalAuth, c.market.hoatDong);
-r.get('/pricing', c.market.giaHoiVien); // giá gói hội viên và % giảm giá hiện hành (tham số hệ thống) // hoạt động hội viên: ai cũng xem được danh sách, chỉ hội viên thấy link
+r.get('/activities/:maHD', optionalAuth, c.thi.chiTiet);
+r.post('/activities/:maHD/submit', requireAuth, validate(s.nopBaiThi), c.thi.nopBai);
+r.get('/instructor/contests', requireAuth, requireRole('GIANG_VIEN'), c.thi.gvDs);
+r.post('/instructor/contests', requireAuth, requireRole('GIANG_VIEN'), validate(s.cuocThi), c.thi.gvTao);
+r.put('/instructor/contests/:maHD', requireAuth, requireRole('GIANG_VIEN'), validate(s.cuocThi), c.thi.gvSua);
+r.get('/instructor/contests/:maHD/submissions', requireAuth, requireRole('GIANG_VIEN'), c.thi.baiNop);
+r.post('/instructor/submissions/:maBN/grade', requireAuth, requireRole('GIANG_VIEN'), validate(s.chamBaiThi), c.thi.cham);
+r.get('/pricing', c.market.giaHoiVien); // giá gói học viên Premium và % giảm giá hiện hành (tham số hệ thống) // hoạt động Premium: ai cũng xem được danh sách, chỉ học viên Premium thấy link
 
 // Quản lý nội dung (QTV mọi khóa, GV khóa được phân công)
 r.get('/manage/courses', requireAuth, QL, c.admin.dsKhoaHoc);
@@ -85,10 +93,14 @@ r.get('/admin/dashboard', requireAuth, QTV, c.admin.bangDieuKhien);
 r.post('/admin/courses/:maKH/review', requireAuth, QTV, validate(s.duyetKhoa), c.market.qtvDuyet);
 r.get('/admin/revenue-share', requireAuth, QTV, validate(s.thang, 'query'), c.market.chiaSe);
 r.post('/admin/revenue-share/:thang/close', requireAuth, QTV, c.market.chotThang);
+r.post('/admin/revenue-share/:thang/review', requireAuth, QTV, validate(s.raSoatLuot), c.market.loaiLuotHoc);
 r.post('/admin/revenue-share/:thang/pay/:maGV', requireAuth, QTV, validate(s.xacNhanCK), c.market.daTraGV);
 r.get('/admin/activities', requireAuth, QTV, c.market.hoatDongQTV);
 r.post('/admin/activities', requireAuth, QTV, validate(s.hoatDong), c.market.taoHoatDong);
 r.put('/admin/activities/:maHD', requireAuth, QTV, validate(s.hoatDong), c.market.suaHoatDong);
+r.post('/admin/activities/:maHD/review', requireAuth, QTV, validate(s.duyetKhoa), c.thi.duyet);
+r.get('/admin/activities/:maHD/submissions', requireAuth, QTV, c.thi.baiNop);
+r.post('/admin/submissions/:maBN/award', requireAuth, QTV, validate(s.traoThuong), c.thi.traoThuong);
 r.post('/admin/courses', requireAuth, QTV, validate(s.khoaHoc), c.admin.taoKhoaHoc);
 r.put('/admin/courses/:maKH', requireAuth, QTV, validate(s.khoaHoc), c.admin.suaKhoaHoc);
 r.get('/admin/instructors', requireAuth, QTV, c.admin.dsGiangVien);
@@ -107,6 +119,7 @@ r.get('/admin/reconcile', requireAuth, QTV, c.admin.doiSoat);
 r.get('/admin/support', requireAuth, QTV, c.support.dsQTV);
 r.post('/admin/support/:maYC/status', requireAuth, QTV, validate(s.trangThaiHoTro), c.support.doiTrangThai);
 r.post('/admin/transactions/:maGD/reconcile', requireAuth, QTV, c.admin.danhDauDoiSoat);
+r.post('/admin/orders/:maDH/late-transfer', requireAuth, QTV, validate(s.xacNhanCK), c.admin.tienVeTre);
 r.post('/admin/orders/:maDH/reactivate', requireAuth, QTV, c.admin.kichHoatDon);
 r.post('/admin/transactions/:maGD/refunded', requireAuth, QTV, validate(s.xacNhanCK), c.admin.hoanTienThua);
 r.get('/admin/refunds', requireAuth, QTV, c.admin.dsHoan);

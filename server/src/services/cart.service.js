@@ -18,8 +18,9 @@ async function themVaoGio(user, { loaiSP, maKH, soThang = 1 }) {
     if (co) await db.query('UPDATE GioHang SET SoThang = ? WHERE MaGH = ?', [soThang, co.MaGH]);
     else await db.query("INSERT INTO GioHang (MaND, LoaiSP, SoThang) VALUES (?, 'PREMIUM', ?)", [user.MaND, soThang]);
   } else {
-    const kh = await db.queryOne('SELECT MaKH, TrangThai, GiaBan FROM KhoaHoc WHERE MaKH = ?', [maKH]);
+    const kh = await db.queryOne('SELECT MaKH, MaGV, TrangThai, GiaBan FROM KhoaHoc WHERE MaKH = ?', [maKH]);
     if (!kh || kh.TrangThai !== 'XUAT_BAN') throw AppError.notFound('Khóa học không tồn tại hoặc đã ngừng bán.');
+    if (kh.MaGV === user.MaND) throw AppError.badRequest('Đây là khóa học của bạn, bạn không cần mua.', 'KHOA_CUA_MINH');
     const own = await db.queryOne("SELECT 1 AS x FROM GhiDanh WHERE MaND = ? AND MaKH = ? AND TrangThai = 'HIEU_LUC'", [user.MaND, maKH]);
     if (own) throw AppError.conflict('Bạn đã sở hữu khóa học này.', 'DA_SO_HUU');
     const co = await db.queryOne("SELECT 1 AS x FROM GioHang WHERE MaND = ? AND LoaiSP = 'KHOA_HOC' AND MaKH = ?", [user.MaND, maKH]);

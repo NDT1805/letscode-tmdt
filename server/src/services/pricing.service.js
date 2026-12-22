@@ -9,8 +9,8 @@ function kiemTraMa(ma, tamTinh, { daDung = false, now = new Date() } = {}) {
   if (ma.TrangThai !== 'HOAT_DONG') return { hopLe: false, lyDo: 'Mã giảm giá đã ngừng áp dụng.', tienGiam: 0 };
   if (now < new Date(ma.BatDau)) return { hopLe: false, lyDo: 'Mã giảm giá chưa đến thời gian áp dụng.', tienGiam: 0 };
   if (now > new Date(ma.KetThuc)) return { hopLe: false, lyDo: 'Mã giảm giá đã hết hạn.', tienGiam: 0 };
+  if (daDung) return { hopLe: false, lyDo: 'Bạn đã dùng mã này cho một đơn trước đó (kể cả đơn đang chờ thanh toán).', tienGiam: 0 };
   if (ma.DaDung >= ma.SoLuot) return { hopLe: false, lyDo: 'Mã giảm giá đã hết lượt sử dụng.', tienGiam: 0 };
-  if (daDung) return { hopLe: false, lyDo: 'Bạn đã dùng mã này cho một đơn trước đó.', tienGiam: 0 };
   if (tamTinh < ma.DonToiThieu) {
     return { hopLe: false, lyDo: `Đơn tối thiểu ${ma.DonToiThieu.toLocaleString('vi-VN')} đ mới dùng được mã này.`, tienGiam: 0 };
   }
@@ -20,7 +20,7 @@ function kiemTraMa(ma, tamTinh, { daDung = false, now = new Date() } = {}) {
   return { hopLe: true, lyDo: null, tienGiam: giam };
 }
 
-// Giá khóa học cho hội viên Premium: Giá bán × (1 − %giảm), làm tròn xuống đến đồng
+// Giá khóa học cho học viên Premium: Giá bán × (1 − %giảm), làm tròn xuống đến đồng
 const giaHoiVien = (giaBan, phanTram) => (phanTram > 0 && giaBan > 0 ? Math.floor((giaBan * (100 - phanTram)) / 100) : giaBan);
 
 /**
@@ -46,7 +46,7 @@ function chiaDoanhThu(dong, tienGiam, tyLeGV) {
  * QĐ12: quỹ Premium của một tháng.
  * P = tiền Premium thực thu trong tháng; nền tảng = P − quỹ GV − quỹ giải; quỹ GV = ⌊P × tyLeQuyGV%⌋; quỹ giải = ⌊P × tyLeQuyGiai%⌋.
  * Quỹ GV cộng phần dồn từ tháng trước (tháng trước không có lượt học nào), rồi chia theo lượt học:
- *   tiền GV g = ⌊QuỹGV × L_g / L⌋, L_g = số bài của GV g được hội viên hoàn thành lần đầu trong tháng, L = Σ L_g.
+ *   tiền GV g = ⌊QuỹGV × L_g / L⌋, L_g = số bài của GV g được học viên Premium hoàn thành lần đầu trong tháng, L = Σ L_g.
  * L = 0 thì toàn bộ quỹ GV dồn sang tháng sau. Phần lẻ do làm tròn xuống được giữ lại cho nền tảng.
  */
 function tinhQuyThang({ P, tyLeQuyGV, tyLeQuyGiai, donTuThangTruoc = 0, luot = [] }) {
@@ -63,7 +63,7 @@ function tinhQuyThang({ P, tyLeQuyGV, tyLeQuyGiai, donTuThangTruoc = 0, luot = [
 
 /**
  * items: [{ loaiSP, maKH, soThang, khoaHoc: { MaKH, MaGV, TenKH, GiaBan, TrangThai, Slug, AnhBia } }]
- * giamHoiVien: % giảm cho hội viên Premium đang còn hạn (0 nếu không phải hội viên).
+ * giamHoiVien: % giảm cho học viên Premium đang còn hạn (0 nếu không phải học viên Premium).
  * Trả về các dòng hợp lệ (đã chia doanh thu), cảnh báo cho dòng không hợp lệ và tổng tiền.
  */
 function tinhTien({ items, giaPremium, daSoHuu = new Set(), ma = null, maDaDung = false, now = new Date(), giamHoiVien = 0, tyLeGV = 70 }) {
@@ -115,6 +115,14 @@ async function baoGia({ items, maND = null, code = null, conn = null }) {
     ma = (await db.queryOne('SELECT * FROM MaGiamGia WHERE Code = ?', [code], conn)) || undefined;
     if (ma && maND) {
       maDaDung = !!(await db.queryOne('SELECT 1 AS x FROM SuDungMaGiamGia WHERE MaMGG = ? AND MaND = ?', [ma.MaMGG, maND], conn));
+    }
+    if (ma) {
+      // Đơn đang chờ thanh toán giữ tạm lượt của mã (đơn hủy hoặc quá hạn thì trả lại lượt) – QĐ03, RR04
+      const giu = await db.queryOne(
+        `SELECT COUNT(*) AS n, COALESCE(SUM(MaND = ?), 0) AS cuaToi FROM DonHang
+         WHERE MaMGG = ? AND TrangThai = 'CHO_THANH_TOAN' AND HetHanLuc > NOW()`, [maND || 0, ma.MaMGG], conn);
+      if (Number(giu.cuaToi) > 0) maDaDung = true;
+      ma = { ...ma, DaDung: ma.DaDung + Number(giu.n) };
     }
   }
   const [giaPremium, phanTramHV, tyLeGV] = await Promise.all([layThamSo('GIA_PREMIUM_THANG'), layThamSo('GIAM_GIA_HOI_VIEN'), layThamSo('TY_LE_GIANG_VIEN')]);

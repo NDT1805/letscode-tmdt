@@ -17,7 +17,8 @@ const GIOI_HAN_GIAY = 5;
 const TOI_DA_KY_TU = 20000;
 
 
-export default function CodePlayground({ ngonNgu = 'cpp', codeMau, chieuCao = '340px' }) {
+// onDoiCode(code, ngonNgu): báo code hiện tại ra ngoài (dùng khi nộp bài thi); khoaNgonNgu: không cho đổi ngôn ngữ
+export default function CodePlayground({ ngonNgu = 'cpp', codeMau, chieuCao = '340px', onDoiCode, khoaNgonNgu = false }) {
   const [lang, setLang] = useState(ngonNgu);
   const [code, setCode] = useState(codeMau || NGON_NGU[ngonNgu].mau);
   const [stdin, setStdin] = useState(NGON_NGU[ngonNgu].input || '');
@@ -32,6 +33,7 @@ export default function CodePlayground({ ngonNgu = 'cpp', codeMau, chieuCao = '3
   const dem = useRef(0);
 
   useEffect(() => () => { worker.current?.terminate(); clearTimeout(hen.current); }, []);
+  useEffect(() => { onDoiCode?.(code, lang); }, [code, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   // Khung xem trước (trang riêng, sandbox) báo sẵn sàng thì gửi mã HTML sang để hiển thị
   useEffect(() => {
     const nghe = (e) => { if (e.data === 'khung-san-sang' && e.source === khung.current?.contentWindow) khung.current.contentWindow.postMessage(htmlXem, '*'); };
@@ -78,7 +80,7 @@ export default function CodePlayground({ ngonNgu = 'cpp', codeMau, chieuCao = '3
   return (
     <div className="card overflow-hidden" onKeyDown={phim}>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
-        <select className="input w-auto py-1.5 text-sm" value={lang} onChange={(e) => doiNgonNgu(e.target.value)} aria-label="Ngôn ngữ">
+        <select className="input w-auto py-1.5 text-sm" value={lang} disabled={khoaNgonNgu} onChange={(e) => doiNgonNgu(e.target.value)} aria-label="Ngôn ngữ">
           {Object.entries(NGON_NGU).map(([k, v]) => <option key={k} value={k}>{v.ten}</option>)}
         </select>
         <button className="btn-ghost btn-sm" onClick={() => { setCode(codeMau || NGON_NGU[lang].mau); setOut([]); }}>Khôi phục code mẫu</button>

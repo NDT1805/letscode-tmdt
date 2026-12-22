@@ -53,6 +53,8 @@ function AccountMenu() {
       <Link to="/dang-ky" className="btn-primary btn-sm sm:px-4 sm:py-2">Đăng ký</Link>
     </div>
   );
+  const laQTV = user.vaiTro === 'QUAN_TRI';
+  const laHocVien = user.vaiTro === 'HOC_VIEN'; // chỉ học viên mới có các mục mua khóa học, đơn hàng, Premium
   const item = 'block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50';
   return (
     <div className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMo(false); }}>
@@ -64,15 +66,16 @@ function AccountMenu() {
       {mo && (
         <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl" onClick={() => setMo(false)}>
           <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">{user.email}</p>
-          <Link to="/khoa-hoc-cua-toi" className={item}>Khóa học của tôi</Link>
-          <Link to="/don-hang" className={item}>Đơn hàng của tôi</Link>
-          <Link to="/ho-so" className={item}>Hồ sơ tài khoản</Link>
-          {user.vaiTro !== 'QUAN_TRI' && <Link to="/ho-tro" className={item}>Hỗ trợ, khiếu nại</Link>}
-          {user.vaiTro === 'GIANG_VIEN' && <Link to="/giang-vien" className={item}>Khóa học của tôi (giảng viên)</Link>}
+          {laQTV && <Link to="/quan-tri" className={`${item} font-semibold text-blue-700`}>Trang quản trị</Link>}
+          {user.vaiTro === 'GIANG_VIEN' && <Link to="/giang-vien" className={`${item} font-semibold text-blue-700`}>Khóa học giảng dạy</Link>}
           {user.vaiTro === 'GIANG_VIEN' && <Link to="/giang-vien/doanh-thu" className={item}>Doanh thu</Link>}
-          <Link to="/hoi-vien" className={item}>{user.laPremium ? 'Hoạt động hội viên' : 'Đăng ký hội viên'}</Link>
-          {user.vaiTro === 'QUAN_TRI' && <Link to="/quan-tri" className={`${item} font-semibold text-blue-700`}>Trang quản trị</Link>}
-          <button onClick={() => { dangXuat(); nav('/'); }} className={`${item} w-full text-left text-red-600`}>Đăng xuất</button>
+          {laQTV && <Link to="/khoa-hoc" className={item}>Xem trang bán khóa học</Link>}
+          {laHocVien && <Link to="/khoa-hoc-cua-toi" className={item}>Khóa học của tôi</Link>}
+          {laHocVien && <Link to="/don-hang" className={item}>Đơn hàng của tôi</Link>}
+          <Link to="/ho-so" className={item}>Hồ sơ tài khoản</Link>
+          {!laQTV && <Link to="/ho-tro" className={item}>Hỗ trợ, khiếu nại</Link>}
+          {laHocVien && <Link to="/hoi-vien" className={item}>{user.laPremium ? 'Hoạt động Premium' : 'Đăng ký Premium'}</Link>}
+          <button onClick={async () => { await dangXuat(); nav('/'); }} className={`${item} w-full text-left text-red-600`}>Đăng xuất</button>
         </div>
       )}
     </div>
@@ -81,6 +84,7 @@ function AccountMenu() {
 
 export function Header() {
   const { soLuong } = useCart();
+  const { user } = useAuth();
   const [dm, setDm] = useState([]);
   const [moTim, setMoTim] = useState(false);
   useEffect(() => { api.get('/categories').then((r) => setDm(r.data)).catch(() => {}); }, []);
@@ -96,16 +100,16 @@ export function Header() {
           </div>
         </div>
         <NavLink to="/luyen-code" className="hidden shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-slate-200 hover:text-white lg:block">Luyện code</NavLink>
-        <NavLink to="/hoi-vien" className="hidden shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-amber-300 hover:text-amber-200 lg:block">Hội viên</NavLink>
+        <NavLink to="/hoi-vien" className="hidden shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-amber-300 hover:text-amber-200 lg:block">Học viên Premium</NavLink>
         <div className="hidden flex-1 md:block"><SearchBox /></div>
         <div className="ml-auto flex items-center gap-1 md:ml-0">
           <button className="rounded-lg p-2 text-slate-300 hover:text-white md:hidden" onClick={() => setMoTim(!moTim)} aria-label="Mở ô tìm kiếm">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           </button>
-          <NavLink to="/gio-hang" className="relative rounded-lg p-2 text-slate-300 hover:text-white" aria-label={`Giỏ hàng, ${soLuong} sản phẩm`}>
+          {(!user || user.vaiTro === 'HOC_VIEN') && <NavLink to="/gio-hang" className="relative rounded-lg p-2 text-slate-300 hover:text-white" aria-label={`Giỏ hàng, ${soLuong} sản phẩm`}>
             <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L21 7H6" /><circle cx="10" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /></svg>
             {soLuong > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white">{soLuong}</span>}
-          </NavLink>
+          </NavLink>}
           <AccountMenu />
         </div>
       </div>
@@ -140,7 +144,7 @@ export function Footer() {
             <li><Link to="/ho-tro" className="hover:text-white">Gửi yêu cầu hỗ trợ</Link></li>
             <li><Link to="/chinh-sach#bao-mat" className="hover:text-white">Bảo vệ dữ liệu cá nhân</Link></li>
             <li><Link to="/chung-nhan" className="hover:text-white">Tra cứu chứng nhận</Link></li>
-            <li><Link to="/hoi-vien" className="hover:text-white">Hội viên Premium</Link></li>
+            <li><Link to="/hoi-vien" className="hover:text-white">Học viên Premium</Link></li>
             <li><Link to="/luyen-code" className="hover:text-white">Luyện code trực tuyến</Link></li>
           </ul>
         </div>

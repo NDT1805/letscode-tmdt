@@ -164,8 +164,8 @@ export default function CourseDetail() {
                 <>
                   <Price goc={k.GiaGoc} ban={q.laHoiVien ? k.giaHoiVien : k.GiaBan} lon />
                   {q.laHoiVien
-                    ? <p className="text-sm font-semibold text-amber-700">Giá hội viên Premium (đã giảm {k.phanTramHoiVien}%)</p>
-                    : <p className="text-sm text-slate-600">Hội viên Premium chỉ trả <b>{k.giaHoiVien.toLocaleString('vi-VN')} đ</b>. <Link to="/hoi-vien" className="text-blue-600 underline">Tìm hiểu</Link></p>}
+                    ? <p className="text-sm font-semibold text-amber-700">Giá học viên Premium (đã giảm {k.phanTramHoiVien}%)</p>
+                    : <p className="text-sm text-slate-600">Học viên Premium chỉ trả <b>{k.giaHoiVien.toLocaleString('vi-VN')} đ</b>. <Link to="/hoi-vien" className="text-blue-600 underline">Tìm hiểu</Link></p>}
                   {coTrongGio(k.MaKH)
                     ? <Link to="/gio-hang" className="btn-outline w-full py-3">Đã có trong giỏ – xem giỏ hàng</Link>
                     : <button onClick={() => them({ maKH: k.MaKH })} className="btn-outline w-full py-3 text-base">Thêm vào giỏ</button>}

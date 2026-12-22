@@ -4,7 +4,7 @@
 -- =============================================================
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS ChotThangGV, ChotThang, TraoDoiHoTro, YeuCauHoTro, PhienDangNhap, HoatDong, NhatKyTimKiem, NhatKy, ThamSo, DanhGia, TienDo, GhiDanh,
+DROP TABLE IF EXISTS BaiNopThi, ChotThangGV, ChotThang, TraoDoiHoTro, YeuCauHoTro, PhienDangNhap, HoatDong, NhatKyTimKiem, NhatKy, ThamSo, DanhGia, TienDo, GhiDanh,
   YeuCauHoanTien, GiaoDichThanhToan, ChiTietDonHang, DonHang, SuDungMaGiamGia,
   MaGiamGia, GioHang, BinhLuan, CauHoi, BaiHoc, KhoaHoc, DanhMuc, NguoiDung;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -174,7 +174,7 @@ CREATE TABLE ChiTietDonHang (
   MaKH      INT NULL,
   TenSP     VARCHAR(200) NOT NULL,
   SoLuong   INT NOT NULL DEFAULT 1,
-  DonGia    INT NOT NULL,                        -- chép từ giá bán lúc đặt, đã trừ giảm giá hội viên (QĐ04)
+  DonGia    INT NOT NULL,                        -- chép từ giá bán lúc đặt, đã trừ giảm giá học viên Premium (QĐ04)
   ThanhTien INT NOT NULL,
   -- Chia doanh thu (QĐ11): phần mã giảm giá phân bổ cho dòng, số tiền thực thu, phần giảng viên, phần nền tảng
   MaGV          INT NULL,                        -- giảng viên của khóa tại thời điểm bán (gói Premium: NULL)
@@ -254,7 +254,7 @@ CREATE TABLE TienDo (
   MaBH          INT NOT NULL,
   Diem          INT NULL,                          -- % điểm bài kiểm tra
   HoanThanhLuc  DATETIME NULL,
-  TinhQuy       TINYINT(1) NOT NULL DEFAULT 0,     -- 1 = hoàn thành khi đang là hội viên Premium, được tính vào quỹ (QĐ12)
+  TinhQuy       TINYINT(1) NOT NULL DEFAULT 0,     -- 1 = hoàn thành khi đang là học viên Premium, được tính vào quỹ (QĐ12); 2 = QTV đã loại khi rà soát
   PRIMARY KEY (MaND, MaBH),
   CONSTRAINT fk_td_nd FOREIGN KEY (MaND) REFERENCES NguoiDung(MaND),
   CONSTRAINT fk_td_bh FOREIGN KEY (MaBH) REFERENCES BaiHoc(MaBH) ON DELETE CASCADE
@@ -299,17 +299,47 @@ CREATE TABLE NhatKyTimKiem (
   ThoiGian  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Hoạt động dành cho hội viên Premium: thi đấu lập trình, hội thảo trực tuyến (bản sơ bộ: chỉ lưu thông tin và đường link)
+-- Hoạt động dành cho học viên Premium: thi đấu lập trình, hội thảo trực tuyến (bản sơ bộ: chỉ lưu thông tin và đường link)
 CREATE TABLE HoatDong (
   MaHD        INT AUTO_INCREMENT PRIMARY KEY,
   TieuDe      VARCHAR(200) NOT NULL,
   Loai        ENUM('THI_DAU','HOI_THAO') NOT NULL,
   MoTa        TEXT NULL,
   BatDau      DATETIME NOT NULL,
-  Link        VARCHAR(500) NOT NULL,
+  Link        VARCHAR(500) NULL,               -- hội thảo: phòng họp trực tuyến; cuộc thi làm ngay trên web thì để trống
   GiaiThuong  VARCHAR(200) NULL,
   TrangThai   ENUM('MO','DONG') NOT NULL DEFAULT 'MO',
-  NgayTao     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  -- Cuộc thi lập trình do GV ra đề, QTV duyệt rồi mới hiện cho học viên Premium
+  MaGV        INT NULL,
+  DeBai       TEXT NULL,
+  NgonNgu     ENUM('python','cpp','javascript') NULL,
+  HanNop      DATETIME NULL,
+  QuyThuong   INT NOT NULL DEFAULT 0,          -- tổng tiền thưởng dự kiến, trích từ quỹ giải thưởng
+  TrangThaiDuyet ENUM('CHO_DUYET','DA_DUYET','TU_CHOI') NOT NULL DEFAULT 'DA_DUYET',
+  LyDoTuChoi  VARCHAR(300) NULL,
+  NgayTao     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_hd_gv FOREIGN KEY (MaGV) REFERENCES NguoiDung(MaND),
+  CONSTRAINT ck_hd_quy CHECK (QuyThuong >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bài nộp cuộc thi: mỗi học viên một bài cho mỗi cuộc thi (nộp lại trước hạn thì ghi đè), GV chấm, QTV trao thưởng
+CREATE TABLE BaiNopThi (
+  MaBN        INT AUTO_INCREMENT PRIMARY KEY,
+  MaHD        INT NOT NULL,
+  MaND        INT NOT NULL,
+  NgonNgu     ENUM('python','cpp','javascript') NOT NULL,
+  Code        MEDIUMTEXT NOT NULL,
+  NopLuc      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  Diem        TINYINT UNSIGNED NULL,
+  NhanXet     VARCHAR(500) NULL,
+  ChamLuc     DATETIME NULL,
+  TienThuong  INT NOT NULL DEFAULT 0,
+  TraoGiaiLuc DATETIME NULL,
+  UNIQUE KEY uq_bn (MaHD, MaND),
+  CONSTRAINT fk_bn_hd FOREIGN KEY (MaHD) REFERENCES HoatDong(MaHD) ON DELETE CASCADE,
+  CONSTRAINT fk_bn_nd FOREIGN KEY (MaND) REFERENCES NguoiDung(MaND),
+  CONSTRAINT ck_bn_diem CHECK (Diem IS NULL OR Diem <= 100),
+  CONSTRAINT ck_bn_tien CHECK (TienThuong >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 

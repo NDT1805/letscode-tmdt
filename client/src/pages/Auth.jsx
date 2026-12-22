@@ -15,7 +15,15 @@ const Khung = ({ title, sub, children }) => (
   </div>
 );
 
-const diTiep = (user, tiep) => (tiep && tiep.startsWith('/') ? tiep : user.vaiTro === 'QUAN_TRI' ? '/quan-tri' : user.vaiTro === 'GIANG_VIEN' ? '/giang-vien' : '/');
+// Trang mở sau khi đăng nhập. Quản trị viên luôn vào khu quản trị; vai trò khác quay lại trang đang xem dở (tiep),
+// trừ khi trang đó thuộc khu của vai trò khác (đăng xuất quản trị viên rồi đăng nhập học viên trên cùng cửa sổ).
+const diTiep = (user, tiep) => {
+  const trangChinh = { QUAN_TRI: '/quan-tri', GIANG_VIEN: '/giang-vien' }[user.vaiTro] || '/';
+  if (!tiep || !tiep.startsWith('/')) return trangChinh;
+  const khu = tiep.startsWith('/quan-tri') ? 'QUAN_TRI' : tiep.startsWith('/giang-vien') ? 'GIANG_VIEN' : null;
+  if (user.vaiTro === 'QUAN_TRI') return khu === 'QUAN_TRI' ? tiep : trangChinh;
+  return khu && khu !== user.vaiTro ? trangChinh : tiep;
+};
 
 // MH11: đăng nhập
 export function Login() {
@@ -190,7 +198,7 @@ export function ForgotPassword() {
           <p className="text-sm text-slate-600">{info.message} Email: <b>{info.emailAn}</b></p>
           {info.maThuNghiem && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-              <b>Chế độ thử nghiệm:</b> website chưa cấu hình máy chủ email nên mã được hiện tại đây (và in ở cửa sổ máy chủ). Mã: <span className="font-mono text-lg font-black tracking-widest">{info.maThuNghiem}</span>
+              <b>Bản demo:</b> mã OTP hiển thị tại đây (chưa kết nối máy chủ email). Mã: <span className="font-mono text-lg font-black tracking-widest">{info.maThuNghiem}</span>
             </div>
           )}
           <Field id="otp" label="Mã xác nhận 6 số" goiY={hetHan > 0 ? `Mã hết hạn sau ${mmss(hetHan)}. Nhập sai 5 lần thì mã bị hủy.` : 'Mã đã hết hạn, vui lòng gửi mã mới.'}>

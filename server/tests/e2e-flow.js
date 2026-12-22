@@ -64,7 +64,7 @@ function ky(params) {
   // Chuyển khoản + QTV xác nhận
   const js = (await api('GET', '/courses/javascript-co-ban')).j.data;
   await api('POST', '/cart', { loaiSP: 'KHOA_HOC', maKH: js.khoaHoc?.MaKH || js.MaKH }, tk);
-  r = await api('POST', '/orders', { phuongThuc: 'CHUYEN_KHOAN' }, tk); const ck = r.j?.data; r = await api('GET', '/orders/' + ck.maDH, null, tk); t('Đơn CK có QR VietQR', JSON.stringify(r.j).includes('vietqr'), JSON.stringify(r.j).slice(0, 300));
+  r = await api('POST', '/orders', { phuongThuc: 'CHUYEN_KHOAN' }, tk); const ck = r.j?.data; r = await api('GET', '/orders/' + ck.maDH, null, tk); t('Đơn CK có ảnh QR mẫu (chạy không cần mạng)', JSON.stringify(r.j).includes('/images/qr-demo.png'), JSON.stringify(r.j).slice(0, 300));
   const ad = (await api('POST', '/auth/login', { email: 'admin@letscode.local', matKhau: 'Matkhau@123' })).j.data.token;
   r = await api('GET', '/admin/dashboard', null, ad); t('Bảng điều khiển QTV', r.s === 200, JSON.stringify(r.j).slice(0, 200));
   console.log('   KPI:', JSON.stringify(r.j.data.kpi || r.j.data).slice(0, 500));
@@ -75,7 +75,7 @@ function ky(params) {
     const sm = await (await fetch(B.replace('/api', '') + '/sitemap.xml')).text(); t('sitemap có khóa học', sm.includes('/khoa-hoc/cpp-co-ban'));
   const rb = await (await fetch(B.replace('/api', '') + '/robots.txt')).text(); t('robots chặn trang riêng', rb.includes('Disallow: /gio-hang'), rb);
 
-  // ===== Marketplace và hội viên Premium (QĐ01, QĐ11–QĐ13) =====
+  // ===== Marketplace và học viên Premium (QĐ01, QĐ11–QĐ13) =====
   const thanhToanVnpay = async (token, phuongThuc = 'VNPAY') => {
     const d = (await api('POST', '/orders', { phuongThuc }, token)).j.data;
     const u = new URL(d.paymentUrl);
@@ -91,28 +91,28 @@ function ky(params) {
   const email2 = `hv${Date.now()}@test.vn`;
   await api('POST', '/auth/register', { hoTen: 'Hội Viên Thử', email: email2, matKhau: 'abc12345', xacNhanMatKhau: 'abc12345', dongYChinhSach: true });
   let hv = (await api('POST', '/auth/login', { email: email2, matKhau: 'abc12345' })).j.data.token;
-  r = await api('GET', '/activities', null, hv); t('Chưa là hội viên thì không thấy link hoạt động', r.j.data.hoatDong.length > 0 && r.j.data.hoatDong.every((h) => h.Link === null));
+  r = await api('GET', '/activities', null, hv); t('Chưa là học viên Premium thì không thấy link hoạt động', r.j.data.hoatDong.length > 0 && r.j.data.hoatDong.every((h) => h.Link === null));
   await api('POST', '/cart', { loaiSP: 'PREMIUM', soThang: 1 }, hv);
   r = await api('GET', '/cart', null, hv); t(`Giỏ Premium 1 tháng = ${ts.GIA_PREMIUM_THANG} đ`, r.j.data.tongTien === ts.GIA_PREMIUM_THANG, JSON.stringify(r.j.data).slice(0, 200));
   let tt = await thanhToanVnpay(hv); t('Mua Premium qua VNPAY → IPN 00', tt.rsp === '00', tt.rsp);
   hv = (await api('POST', '/auth/login', { email: email2, matKhau: 'abc12345' })).j.data.token;
-  r = await api('GET', '/me', null, hv); t('Đã là hội viên', r.j.data.laPremium === true, JSON.stringify(r.j.data));
-  r = await api('GET', '/activities', null, hv); t('Hội viên thấy link hoạt động', r.j.data.hoatDong.every((h) => !!h.Link));
+  r = await api('GET', '/me', null, hv); t('Đã là học viên Premium', r.j.data.laPremium === true, JSON.stringify(r.j.data));
+  r = await api('GET', '/activities', null, hv); t('Học viên Premium thấy link hội thảo', r.j.data.hoatDong.filter((h) => !h.TrenWeb).every((h) => !!h.Link));
   const py = (await api('GET', '/courses/python-co-ban', null, hv)).j.data;
-  t('Trang khóa học hiện giá hội viên', py.giaHoiVien === Math.floor(py.GiaBan * (100 - ts.GIAM_GIA_HOI_VIEN) / 100), `${py.giaHoiVien}`);
+  t('Trang khóa học hiện giá học viên Premium', py.giaHoiVien === Math.floor(py.GiaBan * (100 - ts.GIAM_GIA_HOI_VIEN) / 100), `${py.giaHoiVien}`);
   r = await api('GET', `/learn/python-co-ban`, null, hv); t('Premium không còn mở khóa học miễn phí', r.j.data.coQuyen === false);
   await api('POST', '/cart', { loaiSP: 'KHOA_HOC', maKH: py.MaKH }, hv);
   r = await api('GET', '/cart', null, hv); const dongPy = r.j.data.dong[0];
-  t('Giỏ tính giá hội viên', dongPy.donGia === py.giaHoiVien && r.j.data.laHoiVien === true, JSON.stringify(dongPy));
+  t('Giỏ tính giá học viên Premium', dongPy.donGia === py.giaHoiVien && r.j.data.laHoiVien === true, JSON.stringify(dongPy));
   t('Dòng giỏ chia 70/30 đúng', dongPy.phanGiangVien === Math.floor(dongPy.thucThu * ts.TY_LE_GIANG_VIEN / 100) && dongPy.phanGiangVien + dongPy.phanNenTang === dongPy.thucThu);
   const truoc = (await api('GET', '/instructor/revenue', null, gv)).j.data;
-  tt = await thanhToanVnpay(hv); t('Mua khóa giá hội viên → IPN 00', tt.rsp === '00');
+  tt = await thanhToanVnpay(hv); t('Mua khóa giá học viên Premium → IPN 00', tt.rsp === '00');
   const baiPy = (await api('GET', '/learn/python-co-ban', null, hv)).j.data.baiHoc.filter((b) => b.LoaiBai !== 'KIEM_TRA');
   await api('POST', `/lessons/${baiPy[0].MaBH}/complete`, {}, hv);
   await api('POST', `/lessons/${baiPy[0].MaBH}/complete`, {}, hv); // bấm lại không được tính thêm lượt
   const sau = (await api('GET', '/instructor/revenue', null, gv)).j.data;
   t('GV nhận 70% thực thu khóa vừa bán', sau.banKhoa - truoc.banKhoa === dongPy.phanGiangVien, `${sau.banKhoa - truoc.banKhoa} vs ${dongPy.phanGiangVien}`);
-  t('Lượt học của hội viên được tính vào quỹ đúng 1 lần', sau.quy.soLuotCuaToi - truoc.quy.soLuotCuaToi === 1, `${truoc.quy.soLuotCuaToi}→${sau.quy.soLuotCuaToi}`);
+  t('Lượt học của học viên Premium được tính vào quỹ đúng 1 lần', sau.quy.soLuotCuaToi - truoc.quy.soLuotCuaToi === 1, `${truoc.quy.soLuotCuaToi}→${sau.quy.soLuotCuaToi}`);
   const cs = (await api('GET', '/admin/revenue-share', null, ad2)).j.data;
   t('Quỹ Premium: nền tảng + quỹ GV + quỹ giải = P', cs.quy.nenTang + cs.quy.quyGVThang + cs.quy.quyGiai === cs.quy.P);
   t('Quỹ GV chia hết, không vượt quỹ', cs.quy.daChia + cs.quy.leLamTron === cs.quy.quyGV);
@@ -255,6 +255,70 @@ function ky(params) {
   r = await api('GET', `/instructor/revenue?thang=${thangTr}`, null, gvHa); t('GV thấy tháng đã chốt và đã được trả', r.j.data.chot.daChot && r.j.data.chot.daTra && r.j.data.tong === ha.tong, JSON.stringify(r.j.data.chot));
   r = await api('GET', `/admin/revenue-share?thang=${thangNay}`, null, qtv);
   t('Tháng này tính tiếp từ tháng đã chốt (không có quỹ dồn, quỹ GV = ⌊P × 30%⌋)', r.j.data.quy.donTuThangTruoc === 0 && r.j.data.quy.quyGV === Math.floor(r.j.data.quy.P * 30 / 100), JSON.stringify(r.j.data.quy).slice(0, 200));
+  // ===== Rà soát lượt học (RR08): tài khoản Premium bấm hoàn thành liên tục → đánh dấu, QTV loại, quỹ tính lại =====
+  {
+    const layCS = async () => (await api('GET', `/admin/revenue-share?thang=${thangNay}`, null, qtv)).j.data;
+    const gvCua = (x, maGV) => x.giangVien.find((g) => g.maGV === maGV);
+    const binh = (await api('POST', '/auth/login', { email: 'binh@letscode.local', matKhau: 'Matkhau@123' })).j.data.token;
+    const goc = await layCS();
+    t('Dữ liệu mẫu: học đều mỗi ngày thì không bị đánh dấu', goc.raSoat.filter((x) => x.email.endsWith('@letscode.local')).every((x) => x.dauHieu.length === 0), JSON.stringify(goc.raSoat));
+    await api('POST', '/learn/nhap-mon-lap-trinh-cho-nguoi-moi/enroll', {}, binh);
+    const dcMP = (await api('GET', '/learn/nhap-mon-lap-trinh-cho-nguoi-moi', null, binh)).j.data;
+    const baiMP = (dcMP.baiHoc || dcMP.chuong.flatMap((c) => c.baiHoc)).filter((b) => b.LoaiBai !== 'KIEM_TRA');
+    for (const b of baiMP) await api('POST', `/lessons/${b.MaBH}/complete`, {}, binh);
+    const sauGL = await layCS(); const dongGL = sauGL.raSoat.find((x) => x.email === 'binh@letscode.local' && x.dauHieu.length);
+    t('Bấm hoàn thành liên tục → bị đánh dấu', !!dongGL && dongGL.soLuot === baiMP.length, JSON.stringify(sauGL.raSoat));
+    const url = `/admin/revenue-share/${thangNay}/review`; const ai = { maND: dongGL.maND, maGV: dongGL.maGV };
+    r = await api('POST', url, { ...ai, loai: true, lyDo: 'ngắn' }, qtv); t('Loại lượt phải ghi lý do', r.s >= 400 && r.s < 500, r.s);
+    r = await api('POST', url, { ...ai, loai: true, lyDo: 'Hoàn thành liên tục trong vài giây' }, gvHa); t('GV không loại lượt được', r.s === 403, r.s);
+    r = await api('POST', url, { ...ai, loai: true, lyDo: 'Hoàn thành liên tục trong vài giây' }, qtv);
+    t('Loại lượt → quỹ các GV trở về như trước khi gian lận', r.s === 200 && r.j.data.quy.L === goc.quy.L && goc.giangVien.every((g) => gvCua(r.j.data, g.maGV).quyPremium === g.quyPremium), JSON.stringify(r.j).slice(0, 300));
+    const dcSau = (await api('GET', '/learn/nhap-mon-lap-trinh-cho-nguoi-moi', null, binh)).j.data;
+    await api('POST', `/lessons/${baiMP[0].MaBH}/complete`, {}, binh);
+    t('Học viên vẫn giữ tiến độ, bấm lại không được tính lượt', JSON.stringify(dcSau).includes('true') && (await layCS()).quy.L === goc.quy.L);
+    r = await api('POST', url, { ...ai, loai: false }, qtv); t('Khôi phục lượt đã loại', r.j.data.quy.L === sauGL.quy.L);
+    await api('POST', url, { ...ai, loai: true, lyDo: 'Loại lại sau khi thử khôi phục' }, qtv);
+    r = await api('POST', `/admin/revenue-share/${thangTr}/review`, { ...ai, loai: true, lyDo: 'Thử sửa tháng đã chốt' }, qtv); t('Tháng đã chốt thì không loại lượt được', r.s === 400 && r.j.error.code === 'DA_CHOT', JSON.stringify(r.j));
+  }
+
+  // ===== Thi lập trình Premium: GV ra đề → QTV duyệt → HV Premium nộp → GV chấm → QTV trao thưởng =====
+  const gvKhoa = (await api('POST', '/auth/login', { email: 'gv.khoa@letscode.local', matKhau: 'Matkhau@123' })).j.data.token;
+  const kq = new Date(); const ngaySau = (ngay) => new Date(kq.getTime() + ngay * 86400000).toISOString();
+  const deThi = { tieuDe: 'Thi thử E2E – số chẵn lẻ', moTa: '', deBai: 'Nhập n, in ra CHAN nếu n chẵn, LE nếu n lẻ. Ví dụ: 4 → CHAN.', ngonNgu: 'python', batDau: ngaySau(-1), hanNop: ngaySau(3), quyThuong: 20000, giaiThuong: '' };
+  r = await api('POST', '/instructor/contests', { ...deThi, hanNop: ngaySau(-2) }, gvKhoa); t('Hạn nộp phải sau thời gian bắt đầu', r.s === 400);
+  r = await api('POST', '/instructor/contests', deThi, gvKhoa); const thi = r.j.data.find((h) => h.TieuDe === deThi.tieuDe);
+  t('GV ra đề → chờ duyệt', r.s === 201 && thi.TrangThaiDuyet === 'CHO_DUYET', JSON.stringify(r.j).slice(0, 200));
+  r = await api('GET', '/activities', null, hv); t('Đề chưa duyệt chưa hiện cho học viên', !r.j.data.hoatDong.some((h) => h.MaHD === thi.MaHD));
+  r = await api('POST', `/admin/activities/${thi.MaHD}/review`, { duyet: true }, qtv); t('QTV duyệt đề', r.j.data.trangThaiDuyet === 'DA_DUYET');
+  r = await api('POST', `/admin/activities/${thi.MaHD}/review`, { duyet: true }, qtv); t('Không duyệt lại đề đã duyệt', r.s === 400);
+  const hvThuong = (await api('POST', '/auth/login', { email: 'hocvien@letscode.local', matKhau: 'Matkhau@123' })).j.data.token;
+  r = await api('POST', `/activities/${thi.MaHD}/submit`, { ngonNgu: 'python', code: 'print(1)' }, hvThuong); t('Không Premium không nộp được', r.s === 403);
+  r = await api('POST', `/activities/${thi.MaHD}/submit`, { ngonNgu: 'python', code: 'n = int(input())\nprint("CHAN" if n % 2 == 0 else "LE")' }, hv);
+  t('Học viên Premium nộp bài', r.s === 200 && !!r.j.data.baiCuaToi, JSON.stringify(r.j).slice(0, 200));
+  const maBN = r.j.data.baiCuaToi.MaBN;
+  r = await api('POST', `/instructor/submissions/${maBN}/grade`, { diem: 90 }, gvKhoa); t('Chưa hết hạn nộp thì chưa chấm', r.s === 400);
+  r = await api('POST', `/admin/submissions/${maBN}/award`, { tienThuong: 10000 }, qtv); t('Chưa chấm thì chưa trao thưởng', r.s === 400);
+  r = await api('GET', '/admin/activities', null, qtv); t('QTV thấy quỹ giải thưởng còn lại', r.j.data.quyGiai.conLai === r.j.data.quyGiai.luyKe - r.j.data.quyGiai.daTrao, JSON.stringify(r.j.data.quyGiai));
+  // ===== Kẽ hở nghiệp vụ: đặt trùng, dùng lại mã, học sau khi xin hoàn tiền, chuyển khoản trễ (QĐ02, QĐ03, QĐ06, QĐ07, QĐ11) =====
+  const thu = (await api('POST', '/auth/register', { hoTen: 'Người Thử Kẽ Hở', email: `keho${Date.now()}@example.com`, matKhau: 'abc12345', xacNhanMatKhau: 'abc12345', dongYChinhSach: true })).j.data.token;
+  const maCpp = (await api('GET', '/courses/cpp-co-ban')).j.data.MaKH; const maPy = (await api('GET', '/courses/python-co-ban')).j.data.MaKH;
+  const datCK = (code) => api('POST', '/orders', { phuongThuc: 'CHUYEN_KHOAN', ...(code ? { maGiamGia: code } : {}) }, thu);
+  const xoaGio = async () => { for (const d of (await api('GET', '/cart', null, thu)).j.data.dong) await api('DELETE', `/cart/${d.maGH}`, null, thu); };
+  await api('POST', '/cart', { loaiSP: 'KHOA_HOC', maKH: maCpp }, thu);
+  const don1 = (await datCK('WELCOME10')).j.data.maDH;
+  r = await datCK(); t('Khóa đang có trong đơn chờ thì không đặt trùng', r.s === 409, JSON.stringify(r.j));
+  await xoaGio(); await api('POST', '/cart', { loaiSP: 'KHOA_HOC', maKH: maPy }, thu);
+  r = await datCK('WELCOME10'); t('Mã đang dùng ở đơn chờ thì không dùng cho đơn khác', r.s === 400, JSON.stringify(r.j));
+  await api('POST', `/orders/${don1}/cancel`, {}, thu);
+  r = await api('POST', `/admin/orders/${don1}/late-transfer`, { maThamChieu: `TRE${Date.now()}` }, qtv);
+  t('Ghi nhận chuyển khoản về trễ cho đơn đã hủy', r.s === 200 && r.j.data.lech.some((l) => l.MaDH === don1 && l.loai === 'TIEN_VE_DON_DA_HUY'));
+  r = await api('POST', `/admin/orders/${don1}/reactivate`, {}, qtv); t('Kích hoạt đơn chuyển khoản về trễ', r.s === 200);
+  r = await api('GET', '/my-courses', null, thu); t('Học viên vào học được sau khi kích hoạt', r.j.data.khoaHoc.some((k) => k.MaKH === maCpp));
+  await api('POST', `/orders/${don1}/refund`, { lyDo: 'Em mua nhầm khóa học này' }, thu);
+  const baiCpp = (await api('GET', '/learn/cpp-co-ban', null, thu)).j.data.baiHoc.filter((b) => b.LoaiBai !== 'KIEM_TRA');
+  for (const b of baiCpp) await api('POST', `/lessons/${b.MaBH}/complete`, {}, thu);
+  const ycHoan = (await api('GET', '/admin/refunds', null, qtv)).j.data.find((y) => y.MaDH === don1);
+  r = await api('POST', `/admin/refunds/${ycHoan.MaYC}`, { duyet: true, maThamChieuHoan: 'HOAN123', ghiChu: '' }, qtv); t('Học tiếp sau khi xin hoàn tiền thì không duyệt hoàn được', r.s === 400, JSON.stringify(r.j).slice(0, 200));
   console.log(`\n${ok} đạt, ${fail} lỗi`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

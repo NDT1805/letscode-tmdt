@@ -59,10 +59,10 @@ test('Mã không hợp lệ thì không giảm, đơn vẫn tính đúng', () =>
   expect(r.tongTien).toBe(199000);
 });
 
-// ---------- QĐ01, QĐ11, QĐ12: giá hội viên, chia doanh thu, quỹ Premium ----------
+// ---------- QĐ01, QĐ11, QĐ12: giá học viên Premium, chia doanh thu, quỹ Premium ----------
 const { chiaDoanhThu, tinhQuyThang, giaHoiVien } = require('../src/services/pricing.service');
 
-test('Hội viên được giảm 10% giá khóa học, khóa miễn phí vẫn 0 đ', () => {
+test('Học viên Premium được giảm 10% giá khóa học, khóa miễn phí vẫn 0 đ', () => {
   expect(giaHoiVien(199000, 10)).toBe(179100);
   expect(giaHoiVien(0, 10)).toBe(0);
   expect(giaHoiVien(199000, 0)).toBe(199000);

@@ -92,14 +92,14 @@ export default function Home() {
           <section className="container-lc mt-14">
             <div className="grid items-center gap-8 overflow-hidden rounded-3xl bg-gradient-to-br from-dark-blue to-blue-900 p-8 text-white sm:p-10 lg:grid-cols-[1.4fr_1fr]">
               <div>
-                <span className="badge bg-amber-400 text-dark-blue">Gói hội viên Premium</span>
+                <span className="badge bg-amber-400 text-dark-blue">Gói học viên Premium</span>
                 <h2 className="mt-3 text-3xl font-black">Học rẻ hơn, thi đấu và gặp gỡ giảng viên</h2>
-                <p className="mt-3 text-slate-300">Hội viên được giảm {gio?.phanTramHoiVien || 10}% mọi khóa học, tham gia cuộc thi lập trình có giải thưởng và hội thảo trực tuyến cùng giảng viên. Mua thêm tháng thì thời hạn được cộng dồn.</p>
+                <p className="mt-3 text-slate-300">Học viên Premium được giảm {gio?.phanTramHoiVien || 10}% mọi khóa học, tham gia cuộc thi lập trình có giải thưởng và hội thảo trực tuyến cùng giảng viên. Mua thêm tháng thì thời hạn được cộng dồn.</p>
               </div>
               <div className="rounded-2xl bg-white/10 p-6 text-center backdrop-blur">
                 <p className="text-sm text-slate-300">Chỉ từ</p>
                 <p className="text-4xl font-black">{tien(giaPremium)}<span className="text-base font-semibold text-slate-300">/tháng</span></p>
-                <button className="btn-primary mt-4 w-full py-3" onClick={async () => { if (await them({ loaiSP: 'PREMIUM', soThang: 1 })) nav('/gio-hang'); }}>Đăng ký hội viên</button>
+                <button className="btn-primary mt-4 w-full py-3" onClick={async () => { if (await them({ loaiSP: 'PREMIUM', soThang: 1 })) nav('/gio-hang'); }}>Đăng ký Premium</button>
                 <Link to="/hoi-vien" className="mt-2 block text-xs text-slate-300 underline">Xem quyền lợi và hoạt động</Link>
               </div>
             </div>

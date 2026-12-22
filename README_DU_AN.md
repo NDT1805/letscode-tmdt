@@ -6,7 +6,7 @@
 
 - Giao diện: React 18, Vite, Tailwind CSS (thư mục `client`)
 - Máy chủ: Node.js, Express (thư mục `server`)
-- CSDL: MySQL 8 (25 bảng, tạo bằng `npm run db:init`)
+- CSDL: MySQL 8 (26 bảng, tạo bằng `npm run db:init`)
 - Thanh toán: VNPAY sandbox và chuyển khoản VietQR
 
 ## Cách chạy

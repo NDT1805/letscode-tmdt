@@ -33,6 +33,20 @@ async function taoUrlVnpay(don, lanThu, ipAddr, conn) {
   return url;
 }
 
+// Một sản phẩm chỉ nằm trong một đơn đang chờ: tránh học viên trả tiền hai lần cho cùng một khóa (QĐ02)
+async function chanDonTrung(maND, items, conn) {
+  const maKHs = items.filter((i) => i.loaiSP === 'KHOA_HOC').map((i) => i.maKH);
+  const coPremium = items.some((i) => i.loaiSP === 'PREMIUM');
+  const cho = await db.queryOne(
+    `SELECT d.MaDH, c.TenSP FROM DonHang d JOIN ChiTietDonHang c ON c.MaDH = d.MaDH
+     WHERE d.MaND = ? AND d.TrangThai = 'CHO_THANH_TOAN' AND d.HetHanLuc > NOW()
+       AND ((c.LoaiSP = 'KHOA_HOC' AND c.MaKH IN (?)) OR (c.LoaiSP = 'PREMIUM' AND ?)) LIMIT 1`,
+    [maND, maKHs.length ? maKHs : [0], coPremium ? 1 : 0], conn);
+  if (cho) {
+    throw new AppError(409, 'DON_DANG_CHO', `“${cho.TenSP}” đang có trong đơn ${cho.MaDH} chờ thanh toán. Vào Đơn hàng của tôi để thanh toán tiếp hoặc hủy đơn đó trước khi đặt lại.`);
+  }
+}
+
 async function datHang(user, { maGiamGia, phuongThuc }, ipAddr) {
   if (phuongThuc === 'VNPAY' && !payment.vnpayDaCauHinh()) {
     throw AppError.badRequest('Cổng VNPAY chưa được cấu hình (VNPAY_TMN_CODE, VNPAY_HASH_SECRET trong .env).', 'VNPAY_CHUA_CAU_HINH');
@@ -46,8 +60,12 @@ async function datHang(user, { maGiamGia, phuongThuc }, ipAddr) {
     throw new AppError(409, 'GIO_THAY_DOI', `Giỏ hàng có thay đổi: ${truoc.canhBao.map((c) => c.lyDo).join(' ')} Vui lòng xem lại.`);
   }
   const kq = await db.transaction(async (conn) => {
+    // Khóa theo tài khoản (bấm đặt hàng liên tiếp, mở nhiều tab) và theo mã giảm giá (nhiều người cùng dùng lượt cuối)
+    await db.query('SELECT MaND FROM NguoiDung WHERE MaND = ? FOR UPDATE', [user.MaND], conn);
+    if (maGiamGia) await db.query('SELECT MaMGG FROM MaGiamGia WHERE Code = ? FOR UPDATE', [maGiamGia], conn);
     const items = await gioCua(user.MaND, conn);
     if (!items.length) throw AppError.badRequest('Giỏ hàng đang trống.', 'GIO_TRONG');
+    await chanDonTrung(user.MaND, items, conn);
     // Tính lại tiền tại máy chủ ngay lúc đặt (QĐ04) – không dùng số tiền do trình duyệt gửi
     const bg = await pricing.baoGia({ items, maND: user.MaND, code: maGiamGia || null, conn });
     if (bg.canhBao.length) throw new AppError(409, 'GIO_THAY_DOI', 'Giỏ hàng vừa thay đổi, vui lòng xem lại.');
@@ -104,6 +122,20 @@ async function huyDon(user, maDH) {
   await db.query("UPDATE GiaoDichThanhToan SET TrangThai = 'THAT_BAI', MaPhanHoi = 'KHACH_HUY' WHERE MaDH = ? AND TrangThai = 'KHOI_TAO'", [maDH]);
 }
 
+// Khóa đầu tiên trong đơn đã học từ gioiHan % trở lên (null nếu không có) – dùng khi gửi và cả khi duyệt hoàn tiền
+async function khoaVuotTienDo(don, gioiHan, conn = null) {
+  const ct = await db.query("SELECT MaKH, TenSP FROM ChiTietDonHang WHERE MaDH = ? AND LoaiSP = 'KHOA_HOC'", [don.MaDH], conn);
+  for (const d of ct) {
+    const td = await db.queryOne(
+      `SELECT (SELECT COUNT(*) FROM BaiHoc WHERE MaKH = ?) AS tong,
+              (SELECT COUNT(*) FROM TienDo t JOIN BaiHoc b ON b.MaBH = t.MaBH WHERE t.MaND = ? AND b.MaKH = ? AND t.HoanThanhLuc IS NOT NULL) AS xong`,
+      [d.MaKH, don.MaND, d.MaKH], conn);
+    const pt = td.tong ? (td.xong * 100) / td.tong : 0;
+    if (pt >= gioiHan) return { tenSP: d.TenSP, phanTram: Math.round(pt) };
+  }
+  return null;
+}
+
 // Kiểm tra điều kiện hoàn tiền QĐ07, trả về { duocHoan, lyDo }
 async function dieuKienHoan(don) {
   const ts = await layNhieu(['HOAN_TIEN_NGAY', 'HOAN_TIEN_TIEN_DO']);
@@ -113,14 +145,8 @@ async function dieuKienHoan(don) {
   if (ngay > ts.HOAN_TIEN_NGAY) return { duocHoan: false, lyDo: `Đã quá ${ts.HOAN_TIEN_NGAY} ngày kể từ khi thanh toán.` };
   const ct = await db.query('SELECT * FROM ChiTietDonHang WHERE MaDH = ?', [don.MaDH]);
   if (ct.some((d) => d.LoaiSP === 'PREMIUM')) return { duocHoan: false, lyDo: 'Gói Premium không hoàn tiền sau khi kích hoạt.' };
-  for (const d of ct) {
-    const td = await db.queryOne(
-      `SELECT (SELECT COUNT(*) FROM BaiHoc WHERE MaKH = ?) AS tong,
-              (SELECT COUNT(*) FROM TienDo t JOIN BaiHoc b ON b.MaBH = t.MaBH WHERE t.MaND = ? AND b.MaKH = ? AND t.HoanThanhLuc IS NOT NULL) AS xong`,
-      [d.MaKH, don.MaND, d.MaKH]);
-    const pt = td.tong ? (td.xong * 100) / td.tong : 0;
-    if (pt >= ts.HOAN_TIEN_TIEN_DO) return { duocHoan: false, lyDo: `Bạn đã học ${Math.round(pt)}% khóa “${d.TenSP}” (giới hạn dưới ${ts.HOAN_TIEN_TIEN_DO}%).` };
-  }
+  const vuot = await khoaVuotTienDo(don, ts.HOAN_TIEN_TIEN_DO);
+  if (vuot) return { duocHoan: false, lyDo: `Bạn đã học ${vuot.phanTram}% khóa “${vuot.tenSP}” (giới hạn dưới ${ts.HOAN_TIEN_TIEN_DO}%).` };
   const yc = await db.queryOne('SELECT 1 AS x FROM YeuCauHoanTien WHERE MaDH = ?', [don.MaDH]);
   if (yc) return { duocHoan: false, lyDo: 'Đơn này đã có yêu cầu hoàn tiền.' };
   return { duocHoan: true, lyDo: null };
@@ -143,6 +169,10 @@ async function xuLyHoan(admin, maYC, { duyet, ghiChu, maThamChieuHoan }) {
       const chot = await db.queryOne(
         "SELECT c.Thang FROM DonHang d JOIN ChotThang c ON c.Thang = DATE_FORMAT(d.ThanhToanLuc, '%Y-%m') WHERE d.MaDH = ?", [yc.MaDH], conn);
       if (chot) throw AppError.badRequest(`Tháng ${chot.Thang} đã chốt chia doanh thu, không duyệt hoàn tiền tự động được. Hãy xử lý qua yêu cầu hỗ trợ.`);
+      // Học viên có thể học tiếp trong lúc chờ duyệt → kiểm tra lại tiến độ ngay lúc duyệt (QĐ07)
+      const ts = await layNhieu(['HOAN_TIEN_TIEN_DO']);
+      const vuot = await khoaVuotTienDo(yc, ts.HOAN_TIEN_TIEN_DO, conn);
+      if (vuot) throw AppError.badRequest(`Sau khi gửi yêu cầu, học viên đã học ${vuot.phanTram}% khóa “${vuot.tenSP}” (giới hạn dưới ${ts.HOAN_TIEN_TIEN_DO}%) nên không còn đủ điều kiện. Hãy từ chối kèm lý do.`, 'KHONG_DU_DIEU_KIEN_HOAN');
     }
     await db.query('UPDATE YeuCauHoanTien SET TrangThai = ?, MaNDDuyet = ?, GhiChuDuyet = ?, MaThamChieuHoan = ?, NgayXuLy = NOW() WHERE MaYC = ?',
       [duyet ? 'DA_DUYET' : 'TU_CHOI', admin.MaND, ghiChu || null, duyet ? maThamChieuHoan : null, maYC], conn);

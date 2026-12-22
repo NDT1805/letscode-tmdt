@@ -1,7 +1,7 @@
-// Marketplace và gói hội viên (QĐ11–QĐ13):
+// Marketplace và gói học viên Premium (QĐ11–QĐ13):
 // - Giảng viên tự tạo khóa, gửi duyệt; QTV duyệt hoặc từ chối.
 // - Chia doanh thu bán khóa (lưu sẵn trên từng dòng đơn) và quỹ Premium theo tháng, chia cho GV theo lượt học.
-// - Hoạt động dành cho hội viên (thi đấu, hội thảo) – bản sơ bộ, chỉ lưu thông tin và đường link.
+// - Hoạt động dành cho học viên Premium (thi đấu, hội thảo) – bản sơ bộ, chỉ lưu thông tin và đường link.
 const db = require('../config/db');
 const AppError = require('../utils/AppError');
 const { taoSlug, boDau } = require('../utils/text');
@@ -84,6 +84,51 @@ async function duLieuQuy(thang) {
   return { P: Number(P.P), soHoiVien: P.soHoiVien, luot: luot.map((x) => ({ ...x, soLuot: Number(x.soLuot) })) };
 }
 
+// ---------- Rà soát lượt học trước khi chốt tháng (RR08): phát hiện lượt học giả để hưởng quỹ giảng viên ----------
+// TienDo.TinhQuy: 0 = không tính quỹ, 1 = tính quỹ, 2 = QTV đã loại khi rà soát (học viên vẫn giữ tiến độ học).
+// Dấu hiệu chỉ để QTV xem xét, hệ thống không tự loại.
+const GIAY_QUA_NHANH = 60;    // hai bài hoàn thành cách nhau dưới 60 giây là quá nhanh
+const SO_BAI_NHANH = 3;       // từ 3 bài quá nhanh thì đánh dấu
+const LUOT_MOT_GV = 10;       // từ 10 lượt trong tháng mà chỉ học khóa của một giảng viên thì đánh dấu
+
+async function raSoatLuotHoc(thang) {
+  const ds = await db.query(
+    `SELECT t.MaND AS maND, n.HoTen AS hocVien, n.Email AS email, k.MaGV AS maGV, g.HoTen AS giangVien, t.TinhQuy AS tinhQuy, t.HoanThanhLuc AS luc
+     FROM TienDo t JOIN NguoiDung n ON n.MaND = t.MaND JOIN BaiHoc b ON b.MaBH = t.MaBH JOIN KhoaHoc k ON k.MaKH = b.MaKH JOIN NguoiDung g ON g.MaND = k.MaGV
+     WHERE t.TinhQuy IN (1, 2) AND t.HoanThanhLuc IS NOT NULL AND DATE_FORMAT(t.HoanThanhLuc, '%Y-%m') = ?
+     ORDER BY t.MaND, t.HoanThanhLuc, t.MaBH`, [thang]);
+  const nhom = new Map(); const cuaHV = new Map();
+  ds.forEach((x, i) => {
+    const gan = (y) => !!y && y.maND === x.maND && Math.abs(new Date(x.luc) - new Date(y.luc)) < GIAY_QUA_NHANH * 1000;
+    const khoa = `${x.maND}-${x.maGV}`;
+    if (!nhom.has(khoa)) nhom.set(khoa, { maND: x.maND, hocVien: x.hocVien, email: x.email, maGV: x.maGV, giangVien: x.giangVien, soLuot: 0, daLoai: 0, baiNhanh: 0 });
+    const n = nhom.get(khoa);
+    if (Number(x.tinhQuy) === 2) n.daLoai += 1; else n.soLuot += 1;
+    if (gan(ds[i - 1]) || gan(ds[i + 1])) n.baiNhanh += 1;
+    const h = cuaHV.get(x.maND) || { tong: 0, gv: new Set() };
+    h.tong += 1; h.gv.add(x.maGV); cuaHV.set(x.maND, h);
+  });
+  return [...nhom.values()].map((n) => {
+    const h = cuaHV.get(n.maND); const dauHieu = [];
+    if (n.baiNhanh >= SO_BAI_NHANH) dauHieu.push(`${n.baiNhanh} bài hoàn thành cách nhau dưới 1 phút`);
+    if (h.gv.size === 1 && h.tong >= LUOT_MOT_GV) dauHieu.push(`${h.tong} lượt chỉ học một giảng viên`);
+    return { ...n, dauHieu };
+  }).sort((a, b) => (b.dauHieu.length > 0) - (a.dauHieu.length > 0) || b.soLuot - a.soLuot);
+}
+
+// QTV loại hoặc khôi phục các lượt học trong tháng của một học viên ở các khóa của một giảng viên
+async function loaiLuotHoc(admin, thang, { maND, maGV, loai, lyDo }) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(thang || '')) throw AppError.badRequest('Tháng không hợp lệ (YYYY-MM).');
+  if (await layChot(thang)) throw AppError.badRequest('Tháng này đã chốt nên không thay đổi được lượt học.', 'DA_CHOT');
+  const r = await db.query(
+    `UPDATE TienDo t JOIN BaiHoc b ON b.MaBH = t.MaBH JOIN KhoaHoc k ON k.MaKH = b.MaKH SET t.TinhQuy = ?
+     WHERE t.MaND = ? AND k.MaGV = ? AND t.TinhQuy = ? AND t.HoanThanhLuc IS NOT NULL AND DATE_FORMAT(t.HoanThanhLuc, '%Y-%m') = ?`,
+    [loai ? 2 : 1, maND, maGV, loai ? 1 : 2, thang]);
+  if (!r.affectedRows) throw AppError.badRequest(loai ? 'Không còn lượt học nào để loại.' : 'Không có lượt học nào đã loại để khôi phục.');
+  await ghiNhatKy({ maND: admin.MaND, hanhDong: loai ? 'LOAI_LUOT_HOC' : 'KHOI_PHUC_LUOT_HOC', doiTuong: `${thang} HV ${maND} GV ${maGV}`, sau: { soLuot: r.affectedRows, ...(loai ? { lyDo } : {}) } });
+  return tongHopChiaSe(thang);
+}
+
 // ---------- Chốt tháng (QĐ12): sau khi chốt, số liệu tháng đó được lưu cố định ----------
 const layChot = async (thang) => {
   const c = await db.queryOne('SELECT c.*, n.HoTen AS NguoiChot FROM ChotThang c JOIN NguoiDung n ON n.MaND = c.MaNDChot WHERE c.Thang = ?', [thang]);
@@ -117,7 +162,7 @@ async function chotThang(admin, thang) {
   const dk = await dieuKienChot(thang);
   if (!dk.coTheChot) throw AppError.badRequest(dk.lyDo, 'CHUA_CHOT_DUOC');
   const kq = await tongHopChiaSe(thang);
-  delete kq.chot;
+  delete kq.chot; delete kq.raSoat;
   await db.transaction(async (conn) => {
     await db.query('INSERT INTO ChotThang (Thang, DuLieu, PhaiTraGV, NenTang, MaNDChot) VALUES (?,?,?,?,?)',
       [thang, JSON.stringify(kq), kq.phaiTraGV, kq.nenTang.tong, admin.MaND], conn);
@@ -180,7 +225,7 @@ async function tongHopChiaSe(thangYeuCau) {
     const m = new Map(tra.map((t) => [t.MaGV, t]));
     const d = daChot.duLieu;
     d.giangVien = d.giangVien.map((g) => ({ ...g, daTra: !!(m.get(g.maGV) || {}).DaTra, maThamChieuTra: (m.get(g.maGV) || {}).MaThamChieuTra || null, traLuc: (m.get(g.maGV) || {}).TraLuc || null }));
-    return { ...d, chot: { daChot: true, chotLuc: daChot.ChotLuc, nguoiChot: daChot.NguoiChot } };
+    return { ...d, raSoat: await raSoatLuotHoc(thang), chot: { daChot: true, chotLuc: daChot.ChotLuc, nguoiChot: daChot.NguoiChot } };
   }
   const [ban, quy, ts] = await Promise.all([banKhoaTheoThang(thang), quyThang(thang), layNhieu(['TY_LE_GIANG_VIEN', 'GIAM_GIA_HOI_VIEN', 'GIA_PREMIUM_THANG'])]);
   const theoGV = new Map();
@@ -198,6 +243,7 @@ async function tongHopChiaSe(thangYeuCau) {
     thang, thamSo: ts, banKhoa, quy, giangVien,
     nenTang: { tuBanKhoa: banKhoa.phanNenTang, tuPremium: quy.nenTang + quy.leLamTron, tong: banKhoa.phanNenTang + quy.nenTang + quy.leLamTron },
     phaiTraGV: giangVien.reduce((s, g) => s + g.tong, 0),
+    raSoat: await raSoatLuotHoc(thang),
     chot: { daChot: false, ...(await dieuKienChot(thang)) },
   };
 }
@@ -239,11 +285,16 @@ async function doanhThuGiangVien(user, thangYeuCau) {
   };
 }
 
-// ---------- Hoạt động hội viên (thi đấu, hội thảo) ----------
+// ---------- Hoạt động Premium (thi đấu, hội thảo) ----------
 async function dsHoatDong(user) {
-  const ds = await db.query("SELECT * FROM HoatDong WHERE TrangThai = 'MO' ORDER BY BatDau");
+  // Chỉ hiện hoạt động đã duyệt (đề thi của GV phải được QTV duyệt). Đề bài xem ở trang chi tiết cuộc thi.
+  const ds = await db.query(
+    `SELECT h.MaHD, h.TieuDe, h.Loai, h.MoTa, h.BatDau, h.Link, h.GiaiThuong, h.HanNop, h.QuyThuong, h.NgonNgu,
+       (h.DeBai IS NOT NULL) AS TrenWeb, g.HoTen AS TenGV
+     FROM HoatDong h LEFT JOIN NguoiDung g ON g.MaND = h.MaGV
+     WHERE h.TrangThai = 'MO' AND h.TrangThaiDuyet = 'DA_DUYET' ORDER BY h.BatDau`);
   const duocXem = laHoiVien(user) || (user && user.VaiTro === 'QUAN_TRI');
-  return { laHoiVien: laHoiVien(user), hoatDong: ds.map((h) => ({ ...h, Link: duocXem ? h.Link : null })) };
+  return { laHoiVien: laHoiVien(user), hoatDong: ds.map((h) => ({ ...h, TrenWeb: !!h.TrenWeb, Link: duocXem ? h.Link : null })) };
 }
 
 async function giaHoiVien() {
@@ -251,7 +302,9 @@ async function giaHoiVien() {
   return { giaPremium: ts.GIA_PREMIUM_THANG, phanTramHoiVien: ts.GIAM_GIA_HOI_VIEN };
 }
 
-const dsHoatDongQTV = () => db.query('SELECT * FROM HoatDong ORDER BY BatDau DESC');
+const dsHoatDongQTV = () => db.query(
+  `SELECT h.*, g.HoTen AS TenGV, (SELECT COUNT(*) FROM BaiNopThi b WHERE b.MaHD = h.MaHD) AS SoBaiNop
+   FROM HoatDong h LEFT JOIN NguoiDung g ON g.MaND = h.MaGV ORDER BY h.TrangThaiDuyet = 'CHO_DUYET' DESC, h.BatDau DESC`);
 
 async function luuHoatDong(admin, maHD, b) {
   const vals = [b.tieuDe, b.loai, b.moTa || null, new Date(b.batDau), b.link, b.giaiThuong || null, b.trangThai];
@@ -262,5 +315,5 @@ async function luuHoatDong(admin, maHD, b) {
 }
 
 module.exports = {
-  gvTaoKhoa, gvSuaKhoa, gvGuiDuyet, qtvDuyet, quyThang, tongHopChiaSe, chotThang, daTraGiangVien, layChot, doanhThuGiangVien, dsHoatDong, dsHoatDongQTV, luuHoatDong, giaHoiVien, dsThang, thangCua,
+  gvTaoKhoa, gvSuaKhoa, gvGuiDuyet, qtvDuyet, quyThang, tongHopChiaSe, chotThang, daTraGiangVien, loaiLuotHoc, layChot, doanhThuGiangVien, dsHoatDong, dsHoatDongQTV, luuHoatDong, giaHoiVien, dsThang, thangCua,
 };

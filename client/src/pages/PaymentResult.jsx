@@ -10,13 +10,14 @@ import { TRANG_THAI_DON } from '../lib/format';
 export function QrBox({ qr, hetHan }) {
   return (
     <div className="grid gap-5 rounded-2xl border border-slate-200 p-5 sm:grid-cols-[220px_1fr]">
-      <img src={qr.anhQr} alt="Mã VietQR chuyển khoản" className="w-full rounded-xl border" width="220" height="220" />
+      <img src={qr.anhQr} alt="Mã QR chuyển khoản (mẫu)" className="w-full rounded-xl border" width="220" height="220" />
       <dl className="space-y-2 text-sm">
         <div><dt className="text-slate-500">Ngân hàng (mã BIN)</dt><dd className="font-semibold">{qr.nganHang}</dd></div>
         <div><dt className="text-slate-500">Số tài khoản</dt><dd className="font-semibold">{qr.soTaiKhoan} – {qr.tenTaiKhoan}</dd></div>
         <div><dt className="text-slate-500">Số tiền</dt><dd className="text-lg font-black text-blue-700">{tien(qr.soTien)}</dd></div>
         <div><dt className="text-slate-500">Nội dung chuyển khoản (bắt buộc)</dt><dd className="font-mono text-base font-bold">{qr.noiDung}</dd></div>
         <p className="rounded-lg bg-amber-50 p-2 text-amber-800">Chuyển trước {ngayGio(hetHan)}. Quá hạn đơn tự hủy. Quản trị viên kích hoạt khóa học sau khi đối chiếu sao kê.</p>
+        <p className="text-xs text-slate-500">Bản demo: mã QR và số tài khoản là dữ liệu mẫu.</p>
       </dl>
     </div>
   );
@@ -48,11 +49,12 @@ export default function PaymentResult() {
   const khoaDau = d.chiTiet.find((c) => c.Slug);
   const maLoi = sp.get('maLoi');
   const st = d.TrangThai;
+  const coPremium = d.chiTiet.some((c) => c.LoaiSP === 'PREMIUM');
   return (
     <div className="container-lc max-w-3xl py-10">
       <Seo title="Kết quả thanh toán" noindex />
       <div className="card p-6 sm:p-8">
-        {st === 'DA_THANH_TOAN' && <div className="mb-6 text-center"><p className="text-5xl">🎉</p><h1 className="mt-2 text-2xl font-black text-green-700">Thanh toán thành công</h1><p className="text-slate-600">Khóa học đã được kích hoạt. Hóa đơn đã được gửi về email của bạn.</p></div>}
+        {st === 'DA_THANH_TOAN' && <div className="mb-6 text-center"><p className="text-5xl">🎉</p><h1 className="mt-2 text-2xl font-black text-green-700">Thanh toán thành công</h1><p className="text-slate-600">{coPremium ? (khoaDau ? 'Khóa học và gói Premium' : 'Gói Premium') : 'Khóa học'} đã được kích hoạt. Hóa đơn đã được gửi về email của bạn.</p></div>}
         {st === 'CHO_THANH_TOAN' && d.PhuongThuc === 'CHUYEN_KHOAN' && <div className="mb-6 text-center"><h1 className="text-2xl font-black">Đơn hàng đã được tạo</h1><p className="text-slate-600">Quét mã QR bên dưới để chuyển khoản.</p></div>}
         {st === 'CHO_THANH_TOAN' && d.PhuongThuc === 'VNPAY' && (
           <div className="mb-6 text-center">
@@ -79,6 +81,7 @@ export default function PaymentResult() {
 
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           {st === 'DA_THANH_TOAN' && (khoaDau ? <Link to={`/hoc/${khoaDau.Slug}`} className="btn-primary px-6 py-3">Vào học ngay</Link> : <Link to="/khoa-hoc" className="btn-primary px-6 py-3">Chọn khóa học để học</Link>)}
+          {st === 'DA_THANH_TOAN' && coPremium && <Link to="/hoi-vien" className="btn-outline px-6 py-3">Hoạt động Premium</Link>}
           {st === 'DA_THANH_TOAN' && <Link to="/khoa-hoc-cua-toi" className="btn-outline px-6 py-3">Khóa học của tôi</Link>}
           {st === 'CHO_THANH_TOAN' && <button className="btn-primary" disabled={dang} onClick={() => thanhToanLai('VNPAY')}>{d.PhuongThuc === 'VNPAY' ? 'Thanh toán lại qua VNPAY' : 'Đổi sang VNPAY'}</button>}
           {st === 'CHO_THANH_TOAN' && d.PhuongThuc === 'VNPAY' && <button className="btn-outline" disabled={dang} onClick={() => thanhToanLai('CHUYEN_KHOAN')}>Đổi sang chuyển khoản QR</button>}

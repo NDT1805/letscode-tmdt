@@ -128,8 +128,14 @@ async function ghiSuaSauDuyet(user, kh, hanhDong, chiTiet, conn) {
   await ghiNhatKy({ maND: user.MaND, hanhDong, doiTuong: `KhoaHoc ${kh.MaKH}`, ...chiTiet }, conn);
 }
 
+// Nội dung QTV đang xem để duyệt phải giữ nguyên cho đến khi có kết quả (QĐ11)
+function chanSuaKhiChoDuyet(user, kh) {
+  if (user.VaiTro === 'GIANG_VIEN' && kh.TrangThai === 'CHO_DUYET') throw AppError.badRequest('Khóa học đang chờ quản trị viên duyệt nên chưa sửa được bài học. Hãy chờ kết quả duyệt.', 'DANG_CHO_DUYET');
+}
+
 async function luuBaiHoc(user, maKH, maBH, b) {
   const kh = await layKhoaQuanLy(user, maKH);
+  chanSuaKhiChoDuyet(user, kh);
   return db.transaction(async (conn) => {
     const vals = [b.chuong, b.thuTu, b.tieuDe, b.loaiBai, b.videoUrl || null, b.noiDung || null, b.thoiLuongPhut || 0, b.xemThu ? 1 : 0, b.codeMau || null];
     let id = maBH;
@@ -158,6 +164,7 @@ async function luuBaiHoc(user, maKH, maBH, b) {
 // Không xóa bài đã có người học: xóa sẽ mất tiến độ, chứng nhận và làm sai số lượt học đã dùng để chia quỹ GV
 async function xoaBaiHoc(user, maKH, maBH) {
   const kh = await layKhoaQuanLy(user, maKH);
+  chanSuaKhiChoDuyet(user, kh);
   const daHoc = await db.queryOne('SELECT COUNT(*) AS n FROM TienDo WHERE MaBH = ?', [maBH]);
   if (daHoc.n > 0) throw AppError.badRequest(`Bài này đã có ${daHoc.n} lượt học nên không xóa được. Hãy sửa nội dung bài, hoặc gửi yêu cầu cho QTV nếu cần gỡ bài.`, 'BAI_DA_CO_NGUOI_HOC');
   await db.transaction(async (conn) => {
@@ -240,6 +247,19 @@ async function xacNhanChuyenKhoan(admin, maDH, maThamChieu) {
   if (trung) throw AppError.conflict(`Mã tham chiếu này đã dùng để xác nhận đơn ${trung.MaDH}. Kiểm tra lại sao kê.`);
   const kq = await payment.hoanTatDon(maDH, { cong: 'CHUYEN_KHOAN', soTien: don.TongTien, maGDCong: maThamChieu, maPhanHoi: 'QTV', duLieu: { maThamChieu, nguoiXacNhan: admin.Email }, maND: admin.MaND });
   if (kq.ketQua !== 'OK') throw AppError.badRequest('Không xác nhận được đơn này.');
+}
+
+// QĐ06: sao kê có tiền chuyển khoản của đơn ĐÃ HỦY (chuyển trễ) hoặc ĐÃ THANH TOÁN (chuyển hai lần).
+// Chỉ ghi nhận khoản tiền; sau đó QTV chọn Kích hoạt đơn hoặc Đã hoàn tiền ở danh sách giao dịch cần xử lý.
+async function ghiNhanTienVeTre(admin, maDH, maThamChieu) {
+  const don = await db.queryOne('SELECT * FROM DonHang WHERE MaDH = ?', [maDH]);
+  if (!don) throw AppError.notFound('Không tìm thấy đơn hàng với mã này.');
+  if (don.TrangThai === 'CHO_THANH_TOAN') throw AppError.badRequest('Đơn đang chờ thanh toán: hãy xác nhận ở danh sách đơn chờ phía trên.');
+  if (don.PhuongThuc !== 'CHUYEN_KHOAN' || !['DA_HUY', 'DA_THANH_TOAN'].includes(don.TrangThai)) throw AppError.badRequest('Chỉ ghi nhận được cho đơn chuyển khoản đã hủy hoặc đã thanh toán.');
+  const trung = await db.queryOne("SELECT MaDH FROM GiaoDichThanhToan WHERE Cong = 'CHUYEN_KHOAN' AND MaGDCong = ?", [maThamChieu]);
+  if (trung) throw AppError.conflict(`Mã tham chiếu này đã được ghi nhận cho đơn ${trung.MaDH}. Kiểm tra lại sao kê.`);
+  await payment.hoanTatDon(maDH, { cong: 'CHUYEN_KHOAN', soTien: don.TongTien, maGDCong: maThamChieu, maPhanHoi: 'QTV', duLieu: { maThamChieu, nguoiGhiNhan: admin.Email } });
+  await ghiNhatKy({ maND: admin.MaND, hanhDong: 'GHI_NHAN_TIEN_VE_TRE', doiTuong: maDH, truoc: don.TrangThai, sau: { maThamChieu } });
 }
 
 // Liệt kê giao dịch lệch để QTV xử lý
@@ -329,5 +349,5 @@ const dsNhatKy = () => db.query(
 module.exports = {
   bangDieuKhien, dsKhoaHoc, chiTietKhoaHoc, taoKhoaHoc, suaKhoaHoc, luuBaiHoc, xoaBaiHoc,
   dsDanhMuc, luuDanhMuc, xoaDanhMuc, dsMaGiamGia, luuMaGiamGia, dsNguoiDung, capNhatNguoiDung,
-  dsDonHang, xacNhanChuyenKhoan, doiSoat, danhDauDoiSoat, kichHoatDonDaTra, daHoanTienThua, daKiemTraSuaSauDuyet, nhatKySuaSauDuyet, dsYeuCauHoan, dsDanhGia, anHienDanhGia, dsThamSo, suaThamSo, dsNhatKy,
+  dsDonHang, xacNhanChuyenKhoan, ghiNhanTienVeTre, doiSoat, danhDauDoiSoat, kichHoatDonDaTra, daHoanTienThua, daKiemTraSuaSauDuyet, nhatKySuaSauDuyet, dsYeuCauHoan, dsDanhGia, anHienDanhGia, dsThamSo, suaThamSo, dsNhatKy,
 };

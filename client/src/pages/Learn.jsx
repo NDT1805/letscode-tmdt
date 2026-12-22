@@ -9,6 +9,31 @@ import { ngonNguTheoKhoa } from '../lib/ngonNgu';
 
 const CodePlayground = lazy(() => import('../components/CodePlayground'));
 
+// Theo dõi trạng thái mạng để báo khi video mẫu (YouTube) không tải được
+function useCoMang() {
+  const [coMang, setCoMang] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const bat = () => setCoMang(true); const tat = () => setCoMang(false);
+    window.addEventListener('online', bat); window.addEventListener('offline', tat);
+    return () => { window.removeEventListener('online', bat); window.removeEventListener('offline', tat); };
+  }, []);
+  return coMang;
+}
+
+function VideoBai({ bai }) {
+  const coMang = useCoMang();
+  return (
+    <div className="mb-4">
+      <div className="aspect-video overflow-hidden rounded-2xl bg-black">
+        {coMang
+          ? <iframe src={bai.videoUrl} title={bai.tieuDe} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+          : <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-slate-200"><p className="text-lg font-bold">Không có kết nối Internet</p><p className="text-sm text-slate-400">Video bài học là liên kết YouTube mẫu nên cần Internet để xem. Nội dung, tài liệu và khung luyện code bên dưới vẫn dùng được.</p></div>}
+      </div>
+      <p className="mt-1 text-xs text-slate-500">Video mẫu từ YouTube (bản demo), cần Internet để xem.</p>
+    </div>
+  );
+}
+
 // Khung luyện code trong bài: mở sẵn nếu GV đặt code mẫu, còn lại bấm để mở
 function LuyenCode({ bai, slug }) {
   const [mo, setMo] = useState(!!bai.codeMau);
@@ -171,11 +196,7 @@ export default function Learn() {
             <>
               <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">{bai.chuong} · {LOAI_BAI[bai.loaiBai]}</p>
               <h1 className="mb-4 text-2xl font-black text-slate-900">{bai.tieuDe}</h1>
-              {bai.loaiBai === 'VIDEO' && bai.videoUrl && (
-                <div className="mb-4 aspect-video overflow-hidden rounded-2xl bg-black">
-                  <iframe src={bai.videoUrl} title={bai.tieuDe} className="h-full w-full" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-                </div>
-              )}
+              {bai.loaiBai === 'VIDEO' && bai.videoUrl && <VideoBai bai={bai} />}
               {bai.noiDung && <div className="prose-lc" dangerouslySetInnerHTML={{ __html: bai.noiDung }} />}
               {bai.loaiBai === 'KIEM_TRA' && (dc.coQuyen ? <Quiz bai={bai} onXong={capNhat} /> : <p className="text-sm text-slate-500">Mua khóa học để làm bài kiểm tra.</p>)}
               {bai.loaiBai !== 'KIEM_TRA' && <LuyenCode bai={bai} slug={slug} />}

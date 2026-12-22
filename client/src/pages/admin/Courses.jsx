@@ -154,7 +154,7 @@ export function CourseForm() {
         <O k="mt" label="Mục tiêu (mỗi dòng một ý)" className="sm:col-span-2"><textarea id="mt" className="input" rows={3} value={f.mucTieu} onChange={set('mucTieu')} /></O>
         <O k="mota" label="Mô tả chi tiết (HTML đơn giản)" className="sm:col-span-2"><textarea id="mota" className="input font-mono text-xs" rows={5} value={f.moTa} onChange={set('moTa')} /></O>
         {laQTV && <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" className="accent-blue-600" checked={f.noiBat} onChange={set('noiBat')} /> Hiện ở mục Nổi bật trên trang chủ</label>}
-        {!laQTV && <p className="text-sm text-slate-500 sm:col-span-2">Giảng viên nhận {tyLeGV}% số tiền thực thu mỗi lượt bán khóa này (sau giảm giá hội viên và mã giảm giá). Khóa được bán sau khi quản trị viên duyệt.</p>}
+        {!laQTV && <p className="text-sm text-slate-500 sm:col-span-2">Giảng viên nhận {tyLeGV}% số tiền thực thu mỗi lượt bán khóa này (sau giảm giá học viên Premium và mã giảm giá). Khóa được bán sau khi quản trị viên duyệt.</p>}
       </div>
       <div className="card grid gap-4 p-5">
         <p className="font-bold">SEO</p>

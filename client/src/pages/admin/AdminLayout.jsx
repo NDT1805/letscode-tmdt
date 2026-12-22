@@ -5,9 +5,9 @@ import { Seo } from '../../components/ui';
 const QTV = [
   ['/quan-tri', 'Bảng điều khiển', true], ['/quan-tri/khoa-hoc', 'Khóa học'], ['/quan-tri/danh-muc', 'Danh mục'],
   ['/quan-tri/don-hang', 'Đơn hàng và đối soát'], ['/quan-tri/ho-tro', 'Hỗ trợ, khiếu nại'], ['/quan-tri/ma-giam-gia', 'Mã giảm giá'], ['/quan-tri/nguoi-dung', 'Người dùng'],
-  ['/quan-tri/chia-doanh-thu', 'Chia doanh thu, quỹ'], ['/quan-tri/hoat-dong', 'Hoạt động hội viên'], ['/quan-tri/danh-gia', 'Đánh giá'], ['/quan-tri/tham-so', 'Tham số hệ thống'], ['/quan-tri/nhat-ky', 'Nhật ký thao tác'],
+  ['/quan-tri/chia-doanh-thu', 'Chia doanh thu, quỹ'], ['/quan-tri/hoat-dong', 'Hoạt động Premium'], ['/quan-tri/danh-gia', 'Đánh giá'], ['/quan-tri/tham-so', 'Tham số hệ thống'], ['/quan-tri/nhat-ky', 'Nhật ký thao tác'],
 ];
-const GV = [['/giang-vien', 'Khóa học của tôi', true], ['/giang-vien/doanh-thu', 'Doanh thu'], ['/ho-tro', 'Hỗ trợ, khiếu nại']];
+const GV = [['/giang-vien', 'Khóa học của tôi', true], ['/giang-vien/cuoc-thi', 'Cuộc thi lập trình'], ['/giang-vien/doanh-thu', 'Doanh thu'], ['/ho-tro', 'Hỗ trợ, khiếu nại']];
 
 export default function AdminLayout() {
   const { user } = useAuth();

@@ -32,8 +32,8 @@ export default function Cart() {
                 <div className="flex min-w-0 flex-1 flex-col">
                   {d.loaiSP === 'KHOA_HOC'
                     ? <Link to={`/khoa-hoc/${d.slug}`} className="font-bold text-slate-900 hover:text-blue-600">{d.tenSP}</Link>
-                    : <p className="font-bold text-slate-900">Gói hội viên Premium – giảm giá khóa học, thi đấu, hội thảo</p>}
-                  {d.loaiSP === 'KHOA_HOC' && gio.laHoiVien && d.giaBan > d.donGia && <p className="text-xs font-semibold text-amber-700">Giá hội viên (−{gio.phanTramHoiVien}%)</p>}
+                    : <p className="font-bold text-slate-900">Gói học viên Premium – giảm giá khóa học, thi đấu, hội thảo</p>}
+                  {d.loaiSP === 'KHOA_HOC' && gio.laHoiVien && d.giaBan > d.donGia && <p className="text-xs font-semibold text-amber-700">Giá học viên Premium (−{gio.phanTramHoiVien}%)</p>}
                   {d.loaiSP === 'PREMIUM' && (
                     <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">Số tháng
                       <select className="input w-24 py-1.5" value={d.soLuong} onChange={(e) => them({ loaiSP: 'PREMIUM', soThang: Number(e.target.value) }, true)}>
@@ -47,10 +47,10 @@ export default function Cart() {
                 <div className="w-full text-right sm:w-auto">{d.loaiSP === 'KHOA_HOC' ? <Price goc={d.giaGoc} ban={d.donGia} /> : <span className="text-lg font-black">{tien(d.thanhTien)}</span>}</div>
               </div>
             ))}
-            {gio.laHoiVien && gio.tietKiemHoiVien > 0 && <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">Bạn là hội viên Premium: đơn này đã được giảm {tien(gio.tietKiemHoiVien)}.</p>}
+            {gio.laHoiVien && gio.tietKiemHoiVien > 0 && <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-800">Bạn là học viên Premium: đơn này đã được giảm {tien(gio.tietKiemHoiVien)}.</p>}
             {!coPremium && !gio.laHoiVien && (
               <div className="card flex flex-wrap items-center justify-between gap-3 border-dashed p-4">
-                <p className="text-sm text-slate-600">Hội viên <b>Premium {tien(gio.giaPremium)}/tháng</b>: giảm {gio.phanTramHoiVien}% mọi khóa học, tham gia thi đấu và hội thảo. <Link to="/hoi-vien" className="text-blue-600 underline">Xem quyền lợi</Link></p>
+                <p className="text-sm text-slate-600">Học viên <b>Premium {tien(gio.giaPremium)}/tháng</b>: giảm {gio.phanTramHoiVien}% mọi khóa học, tham gia thi đấu và hội thảo. <Link to="/hoi-vien" className="text-blue-600 underline">Xem quyền lợi</Link></p>
                 <button className="btn-outline btn-sm" onClick={() => them({ loaiSP: 'PREMIUM', soThang: 1 })}>Thêm Premium</button>
               </div>
             )}

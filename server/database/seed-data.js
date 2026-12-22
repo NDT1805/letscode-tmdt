@@ -164,11 +164,8 @@ const khoaHoc = [
   },
 ];
 
-// Hoạt động dành cho hội viên Premium (sauNgay: số ngày nữa mới diễn ra)
+// Hoạt động dành cho học viên Premium (sauNgay: số ngày nữa mới diễn ra)
 const hoatDong = [
-  { tieuDe: "LET'S CODE Contest #1 – Thi lập trình C++ cơ bản", loai: 'THI_DAU', sauNgay: 7, gio: 19, link: 'https://codeforces.com/',
-    moTa: 'Cuộc thi 90 phút, 5 bài từ dễ đến khó, chấm tự động trên nền tảng thi đấu trực tuyến. Kết quả công bố trên trang này.',
-    giaiThuong: 'Giải nhất, nhì, ba nhận 50%, 30%, 20% quỹ giải thưởng của tháng' },
   { tieuDe: 'Hội thảo: Lộ trình từ con số 0 đến thực tập lập trình', loai: 'HOI_THAO', sauNgay: 3, gio: 20, link: 'https://meet.google.com/',
     moTa: 'Giảng viên chia sẻ lộ trình học, cách làm dự án cá nhân và chuẩn bị hồ sơ thực tập. Có phần hỏi đáp trực tiếp.' },
   { tieuDe: 'Hội thảo: Ôn thi học sinh giỏi Tin học – quy hoạch động', loai: 'HOI_THAO', sauNgay: 10, gio: 20, link: 'https://meet.google.com/',
@@ -187,4 +184,32 @@ function baiHocCua(k) {
   ];
 }
 
-module.exports = { danhMuc, khoaHoc, baiHocCua, VIDEO, hoatDong };
+// Cuộc thi lập trình do GV ra đề (QĐ13). batDau/hanNop: số ngày so với hôm nay (âm = đã qua).
+const cuocThi = [
+  {
+    gv: 'gv.khoa', tieuDe: "LET'S CODE Contest #2 – Tổng các chữ số", ngonNgu: 'cpp', batDau: -1, hanNop: 6, quyThuong: 60000, duyet: 'DA_DUYET',
+    moTa: 'Bài nhập môn C++ cho học viên Premium. Nộp bài trước hạn, giảng viên chấm sau khi hết hạn.',
+    giaiThuong: 'Nhất 30.000 đ, nhì 20.000 đ, ba 10.000 đ (trích quỹ giải thưởng)',
+    deBai: 'Cho số nguyên dương n (1 ≤ n ≤ 10^9). Hãy in ra tổng các chữ số của n.\n\nVí dụ: nhập 2026 thì in ra 10.\n\nYêu cầu: đọc n từ bàn phím (cin), in kết quả bằng cout. Giảng viên chấm theo độ đúng, cách trình bày và chú thích.',
+  },
+  {
+    gv: 'gv.ha', tieuDe: "LET'S CODE Contest #1 – Đếm từ trong câu", ngonNgu: 'python', batDau: -9, hanNop: -2, quyThuong: 50000, duyet: 'DA_DUYET',
+    moTa: 'Cuộc thi Python đầu tiên, đã kết thúc và có kết quả.',
+    giaiThuong: 'Nhất 30.000 đ, nhì 20.000 đ',
+    deBai: 'Nhập một câu tiếng Việt. In ra số từ trong câu (các từ cách nhau bởi một hoặc nhiều dấu cách).\n\nVí dụ: "  Em   yêu lập trình " thì in ra 4.',
+  },
+  {
+    gv: 'gv.ha', tieuDe: 'Thử thách JavaScript – Đảo ngược chuỗi', ngonNgu: 'javascript', batDau: 3, hanNop: 10, quyThuong: 40000, duyet: 'CHO_DUYET',
+    moTa: 'Đề mới của giảng viên, đang chờ quản trị viên duyệt.',
+    giaiThuong: 'Nhất 25.000 đ, nhì 15.000 đ',
+    deBai: 'Viết hàm daoChuoi(s) trả về chuỗi s viết ngược. In kết quả của daoChuoi("LETS CODE").',
+  },
+];
+// Bài nộp mẫu: [cuộc thi (chỉ số), học viên, ngôn ngữ, code, nộp cách đây (ngày), điểm, nhận xét, tiền thưởng]
+const baiNopThi = [
+  [0, 'binh', 'cpp', '#include <iostream>\nusing namespace std;\n\nint main() {\n    long long n; cin >> n;\n    int tong = 0;\n    while (n > 0) { tong += n % 10; n /= 10; } // cộng từng chữ số\n    cout << tong;\n    return 0;\n}', 0, null, null, 0],
+  [1, 'binh', 'python', '# Tách câu theo khoảng trắng rồi đếm\ncau = input()\nprint(len(cau.split()))', 7, 95, 'Ngắn gọn, đúng mọi trường hợp nhiều dấu cách.', 30000],
+  [1, 'lananh', 'python', 'cau = input().strip()\ndem = 1\nfor ch in cau:\n    if ch == " ":\n        dem += 1\nprint(dem)', 4, 70, 'Sai khi có nhiều dấu cách liền nhau. Nên dùng split().', 0],
+];
+
+module.exports = { danhMuc, khoaHoc, baiHocCua, VIDEO, hoatDong, cuocThi, baiNopThi };

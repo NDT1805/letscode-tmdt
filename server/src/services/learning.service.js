@@ -8,7 +8,7 @@ const { locHtml } = require('../utils/text');
 const laPremium = (u) => !!(u && u.PremiumDen && new Date(u.PremiumDen) > new Date());
 
 // Trả về bản ghi ghi danh còn hiệu lực (mua lẻ hoặc khóa miễn phí). Gói Premium không mở khóa học (QĐ01):
-// hội viên vẫn mua từng khóa, được giảm giá và tham gia hoạt động hội viên.
+// học viên Premium vẫn mua từng khóa, được giảm giá và tham gia hoạt động Premium.
 async function quyenHoc(user, kh) {
   if (!user) return null;
   if (user.VaiTro === 'QUAN_TRI' || (user.VaiTro === 'GIANG_VIEN' && kh.MaGV === user.MaND)) return { Nguon: 'QUAN_LY' };
@@ -43,6 +43,7 @@ async function tinhTienDo(maND, maKH) {
 async function deCuong(user, slug) {
   const kh = await layKhoa(slug);
   const gd = await quyenHoc(user, kh);
+  if (!gd && kh.TrangThai !== 'XUAT_BAN') throw AppError.notFound('Không tìm thấy khóa học.');
   const bai = await db.query('SELECT MaBH, Chuong, ThuTu, TieuDe, LoaiBai, ThoiLuongPhut, XemThu FROM BaiHoc WHERE MaKH = ? ORDER BY ThuTu', [kh.MaKH]);
   let xong = new Set(); let tienDo = null; let chungNhan = null;
   if (user && gd) {
@@ -61,6 +62,7 @@ async function noiDungBai(user, maBH) {
   const b = await db.queryOne('SELECT b.*, k.MaKH, k.Slug, k.GiaBan, k.MaGV, k.TrangThai AS TTKhoa FROM BaiHoc b JOIN KhoaHoc k ON k.MaKH = b.MaKH WHERE b.MaBH = ?', [maBH]);
   if (!b) throw AppError.notFound('Không tìm thấy bài học.');
   const gd = await quyenHoc(user, b);
+  if (!gd && b.TTKhoa !== 'XUAT_BAN') throw AppError.notFound('Không tìm thấy bài học.'); // khóa chưa duyệt hoặc đã ẩn: không cho xem thử
   if (!gd && !b.XemThu) {
     throw AppError.forbidden(user ? 'Bạn chưa sở hữu khóa học này. Hãy mua khóa học để học.' : 'Vui lòng đăng nhập và mua khóa học để học bài này.');
   }
@@ -101,7 +103,7 @@ async function batBuocQuyen(user, maBH) {
 async function danhDauHoanThanh(user, maBH) {
   const b = await batBuocQuyen(user, maBH);
   if (b.LoaiBai === 'KIEM_TRA') throw AppError.badRequest('Bài kiểm tra chỉ hoàn thành khi bạn làm đạt yêu cầu.');
-  // TinhQuy (QĐ12): chỉ đặt ở lần hoàn thành đầu tiên, bằng 1 nếu lúc đó đang là hội viên Premium.
+  // TinhQuy (QĐ12): chỉ đặt ở lần hoàn thành đầu tiên, bằng 1 nếu lúc đó đang là học viên Premium.
   // Lưu ý: trong ON DUPLICATE KEY UPDATE, MySQL gán từ trái sang phải nên TinhQuy phải đứng trước HoanThanhLuc.
   await db.query(
     `INSERT INTO TienDo (MaND, MaBH, HoanThanhLuc, TinhQuy) VALUES (?, ?, NOW(), ?)
@@ -134,18 +136,38 @@ async function khoaHocCuaToi(user) {
      FROM GhiDanh g JOIN KhoaHoc k ON k.MaKH = g.MaKH LEFT JOIN NguoiDung gv ON gv.MaND = k.MaGV
      WHERE g.MaND = ? AND g.TrangThai = 'HIEU_LUC' ORDER BY g.NgayGhiDanh DESC`, [user.MaND]);
   const out = [];
-  for (const d of ds) {
-    const td = await tinhTienDo(user.MaND, d.MaKH);
-    // Gợi ý khóa tiếp theo cùng danh mục, trình độ cao hơn (giữ chân học viên)
-    let goiY = null;
-    if (d.HoanThanhLuc) {
-      goiY = await db.queryOne(
-        `SELECT TenKH, Slug FROM KhoaHoc WHERE MaDM = ? AND TrangThai = 'XUAT_BAN' AND MaKH NOT IN (SELECT MaKH FROM GhiDanh WHERE MaND = ?)
-         ORDER BY FIELD(TrinhDo, 'CO_BAN', 'TRUNG_CAP', 'NANG_CAO') DESC LIMIT 1`, [d.MaDM, user.MaND]);
-    }
-    out.push({ ...d, tienDo: td, goiY });
+  for (const d of ds) out.push({ ...d, tienDo: await tinhTienDo(user.MaND, d.MaKH) });
+  const loTrinh = await goiYLoTrinh(out);
+  // Gợi ý bước tiếp theo cho từng khóa: khóa kế tiếp chưa sở hữu trong lộ trình chứa khóa đó (giữ chân học viên)
+  for (const k of out) {
+    const lt = loTrinh.find((l) => l.buoc.some((b) => b.Slug === k.Slug) && l.buocTiep);
+    const viTri = lt ? lt.buoc.findIndex((b) => b.Slug === k.Slug) : -1;
+    const tiep = lt ? lt.buoc.slice(viTri + 1).find((b) => b.trangThai === 'CHUA') : null;
+    k.goiY = tiep ? { TenKH: tiep.TenKH, Slug: tiep.Slug, loTrinh: lt.ten } : null;
   }
-  return { khoaHoc: out, laPremium: laPremium(user), premiumDen: user.PremiumDen };
+  return { khoaHoc: out, loTrinh, laPremium: laPremium(user), premiumDen: user.PremiumDen };
+}
+
+// Lộ trình mà học viên đã bắt đầu (sở hữu ít nhất một khóa trong đó), kèm trạng thái từng bước và bước tiếp theo
+async function goiYLoTrinh(khoaCuaToi) {
+  const LO_TRINH = require('../config/loTrinh');
+  const tatCaSlug = [...new Set(LO_TRINH.flatMap((l) => l.slugs))];
+  const ds = await db.query(
+    `SELECT TenKH, Slug, TrinhDo, GiaBan, AnhBia FROM KhoaHoc WHERE TrangThai = 'XUAT_BAN' AND Slug IN (${tatCaSlug.map(() => '?').join(',')})`, tatCaSlug);
+  const theoSlug = Object.fromEntries(ds.map((k) => [k.Slug, k]));
+  const cuaToi = Object.fromEntries(khoaCuaToi.map((k) => [k.Slug, k]));
+  const kq = [];
+  for (const l of LO_TRINH) {
+    const buoc = l.slugs.filter((s) => theoSlug[s]).map((s) => {
+      const k = cuaToi[s];
+      const trangThai = !k ? 'CHUA' : (k.tienDo.phanTram === 100 ? 'XONG' : 'DANG_HOC');
+      return { ...theoSlug[s], trangThai };
+    });
+    if (!buoc.some((b) => b.trangThai !== 'CHUA')) continue; // chỉ hiện lộ trình học viên đã bắt đầu
+    kq.push({ ma: l.ma, ten: l.ten, buoc, buocTiep: buoc.find((b) => b.trangThai === 'CHUA') || null,
+      soXong: buoc.filter((b) => b.trangThai === 'XONG').length });
+  }
+  return kq;
 }
 
 async function traCuuChungNhan(ma) {

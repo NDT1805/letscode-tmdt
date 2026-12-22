@@ -5,7 +5,7 @@ const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const env = require('../src/config/env');
 const { boDau } = require('../src/utils/text');
-const { danhMuc, khoaHoc, baiHocCua, VIDEO, hoatDong } = require('./seed-data');
+const { danhMuc, khoaHoc, baiHocCua, VIDEO, hoatDong, cuocThi, baiNopThi } = require('./seed-data');
 const { chiaDoanhThu, giaHoiVien } = require('../src/services/pricing.service');
 
 const MAT_KHAU = 'Matkhau@123';
@@ -33,8 +33,8 @@ async function main() {
 
   // Tham số hệ thống
   const thamSo = [
-    ['GIA_PREMIUM_THANG', '49000', 'Giá gói hội viên Premium mỗi tháng (đ) – QĐ01'],
-    ['GIAM_GIA_HOI_VIEN', '10', 'Phần trăm giảm giá khóa học cho hội viên Premium – QĐ01'],
+    ['GIA_PREMIUM_THANG', '49000', 'Giá gói học viên Premium mỗi tháng (đ) – QĐ01'],
+    ['GIAM_GIA_HOI_VIEN', '10', 'Phần trăm giảm giá khóa học cho học viên Premium – QĐ01'],
     ['TY_LE_GIANG_VIEN', '70', 'Phần trăm thực thu khóa học chia cho giảng viên – QĐ11'],
     ['QUY_GIANG_VIEN', '30', 'Phần trăm tiền Premium đưa vào quỹ giảng viên, chia theo lượt học – QĐ12'],
     ['QUY_GIAI_THUONG', '20', 'Phần trăm tiền Premium đưa vào quỹ giải thưởng thi đấu – QĐ12'],
@@ -114,7 +114,7 @@ async function main() {
   const MGG = Object.fromEntries((await q('SELECT MaMGG, Code FROM MaGiamGia')).map((r) => [r.Code, r.MaMGG]));
 
   // Đơn hàng mẫu (đủ trạng thái) để bảng điều khiển có số liệu
-  // hv: true = người mua đã là hội viên Premium lúc đặt nên được giảm 10% (QĐ01)
+  // hv: true = người mua đã là học viên Premium lúc đặt nên được giảm 10% (QĐ01)
   const GIA_PREMIUM = 49000;
   const don = [
     // Tháng trước: 1 gói Premium và 1 khóa lẻ (để QTV thử chốt tháng)
@@ -195,7 +195,7 @@ async function main() {
   await q("INSERT INTO GhiDanh (MaND, MaKH, Nguon, NgayGhiDanh) VALUES (?,?, 'MIEN_PHI', ?)", [ND.hocvien, KH['nhap-mon-lap-trinh-cho-nguoi-moi'].MaKH, ngayTruoc(20)]);
   await q("INSERT INTO GhiDanh (MaND, MaKH, Nguon, NgayGhiDanh) VALUES (?,?, 'MIEN_PHI', ?)", [ND.hocvien, KH['html-css-co-ban'].MaKH, ngayTruoc(15)]);
   await q("INSERT INTO GhiDanh (MaND, MaKH, Nguon, NgayGhiDanh) VALUES (?,?, 'MIEN_PHI', ?)", [ND.huy, KH['nhap-mon-lap-trinh-cho-nguoi-moi'].MaKH, ngayTruoc(14)]);
-  // tu: số ngày trước hôm nay của bài đầu tiên; tinhQuy = 1 khi người học đã là hội viên lúc hoàn thành (QĐ12)
+  // tu: số ngày trước hôm nay của bài đầu tiên; tinhQuy = 1 khi người học đã là học viên Premium lúc hoàn thành (QĐ12)
   const hoc = async (u, slug, soBai, diemKT = null, { tu = 10, tinhQuy = 0, luc = null } = {}) => {
     const ds = await BAI(slug);
     for (const [i, maBH] of ds.slice(0, soBai).entries()) {
@@ -213,13 +213,13 @@ async function main() {
   await hoc('huy', 'react-thuc-chien', 5, 100, { tu: 8 });
   await hoc('huy', 'nhap-mon-lap-trinh-cho-nguoi-moi', 2);
   await hoc('bao', 'cau-truc-du-lieu-va-giai-thuat', 2, null, { tu: 7 });
-  // Hội viên học sau khi đăng ký Premium: các lượt này được tính vào quỹ giảng viên của tháng
+  // Học viên Premium học sau khi đăng ký Premium: các lượt này được tính vào quỹ giảng viên của tháng
   await hoc('binh', 'python-co-ban', 2, null, { tu: 8, tinhQuy: 1 });
   await hoc('lananh', 'python-co-ban', 3, null, { tu: 2, tinhQuy: 1 });
   await hoc('lananh', 'javascript-co-ban', 2, null, { tu: 5, tinhQuy: 1 });
   await hoc('bao', 'luyen-thi-hsg-tin-hoc', 3, null, { tu: 4, tinhQuy: 1 });
   await hoc('huy', 'cpp-co-ban', 2, null, { tu: 1, tinhQuy: 1 });
-  // Tháng trước: huy là hội viên từ ngày 6, học khóa miễn phí HTML/CSS → 2 lượt học tính quỹ của tháng trước
+  // Tháng trước: huy là học viên Premium từ ngày 6, học khóa miễn phí HTML/CSS → 2 lượt học tính quỹ của tháng trước
   await q("INSERT INTO GhiDanh (MaND, MaKH, Nguon, NgayGhiDanh) VALUES (?,?, 'MIEN_PHI', ?)", [ND.huy, KH['html-css-co-ban'].MaKH, thangTruoc(7)]);
   await hoc('huy', 'html-css-co-ban', 2, null, { luc: thangTruoc(9), tinhQuy: 1 });
 
@@ -234,7 +234,7 @@ async function main() {
     ['bao', 'luyen-thi-hsg-tin-hoc', 4, 'Bài khó nhưng có hướng dẫn chi tiết.'],
     ['diep', 'cpp-co-ban', 4, 'Ổn, giá hợp lý cho sinh viên.'],
     ['lananh', 'python-co-ban', 5, 'Thầy cô hỗ trợ trả lời bình luận nhanh.'],
-    ['binh', 'python-co-ban', 5, 'Mua với giá hội viên rẻ hơn 10%, nội dung dễ hiểu.'],
+    ['binh', 'python-co-ban', 5, 'Mua với giá học viên Premium rẻ hơn 10%, nội dung dễ hiểu.'],
     ['huy', 'nhap-mon-lap-trinh-cho-nguoi-moi', 4, 'Khóa miễn phí mà chất lượng tốt.'],
   ];
   for (const [i, d] of danhGia.entries()) {
@@ -288,14 +288,28 @@ async function main() {
   await q("INSERT INTO NhatKy (MaND, HanhDong, DoiTuong, GiaTriTruoc, GiaTriSau, ThoiGian) VALUES (?, 'GV_SUA_BAI_SAU_DUYET', ?, ?, ?, ?)",
     [ND['gv.ha'], `KhoaHoc ${KH['javascript-co-ban'].MaKH}`, JSON.stringify({ maBH: baiJs[1], tieuDe: 'Biến, kiểu dữ liệu' }), JSON.stringify({ tieuDe: 'Biến, kiểu dữ liệu và toán tử', videoUrl: 'https://www.youtube.com/embed/W6NZfCO5SIk' }), ngayTruoc(1, 16)]);
 
-  // Hoạt động dành cho hội viên (bản sơ bộ: thông tin + đường link)
+  // Hoạt động dành cho học viên Premium (bản sơ bộ: thông tin + đường link)
   for (const h of hoatDong) {
     await q('INSERT INTO HoatDong (TieuDe, Loai, MoTa, BatDau, Link, GiaiThuong) VALUES (?,?,?,?,?,?)', [h.tieuDe, h.loai, h.moTa, ngayTruoc(-h.sauNgay, h.gio), h.link, h.giaiThuong || null]);
+  }
+  // Cuộc thi lập trình: 1 đang mở, 1 đã kết thúc có kết quả, 1 chờ QTV duyệt
+  const maThi = [];
+  for (const t of cuocThi) {
+    const r = await q(
+      `INSERT INTO HoatDong (TieuDe, Loai, MoTa, BatDau, HanNop, GiaiThuong, MaGV, DeBai, NgonNgu, QuyThuong, TrangThaiDuyet, NgayTao)
+       VALUES (?, 'THI_DAU', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [t.tieuDe, t.moTa, ngayTruoc(-t.batDau, 8), ngayTruoc(-t.hanNop, 22), t.giaiThuong, ND[t.gv], t.deBai, t.ngonNgu, t.quyThuong, t.duyet, ngayTruoc(Math.max(1, 1 - t.batDau))]);
+    maThi.push(r.insertId);
+  }
+  for (const [i, u, nn, code, ngay, diem, nx, thuong] of baiNopThi) {
+    await q(
+      `INSERT INTO BaiNopThi (MaHD, MaND, NgonNgu, Code, NopLuc, Diem, NhanXet, ChamLuc, TienThuong, TraoGiaiLuc) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      [maThi[i], ND[u], nn, code, ngayTruoc(ngay, 15), diem, nx, diem == null ? null : ngayTruoc(1, 9), thuong, thuong ? ngayTruoc(1, 10) : null]);
   }
 
   await conn.end();
   console.log('→ Đã nạp dữ liệu mẫu. Tài khoản mẫu (mật khẩu Matkhau@123):');
-  console.log('   QTV: admin@letscode.local | GV: gv.khoa@letscode.local, gv.ha@letscode.local | HV: hocvien@letscode.local, moi@letscode.local | Hội viên: binh@letscode.local');
+  console.log('   QTV: admin@letscode.local | GV: gv.khoa@letscode.local, gv.ha@letscode.local | HV: hocvien@letscode.local, moi@letscode.local | Học viên Premium: binh@letscode.local');
 }
 
 main().catch((e) => { console.error('Lỗi khởi tạo CSDL:', e.message); process.exit(1); });

@@ -30,6 +30,8 @@ export const TRANG_THAI_KH = {
   NHAP: ['Nháp', 'bg-slate-200 text-slate-700'], CHO_DUYET: ['Chờ duyệt', 'bg-amber-100 text-amber-800'], TU_CHOI: ['Bị từ chối', 'bg-red-100 text-red-800'],
   XUAT_BAN: ['Đang bán', 'bg-green-100 text-green-800'], AN: ['Đã ẩn', 'bg-slate-300 text-slate-700'],
 };
+export const DUYET_THI = { CHO_DUYET: ['Chờ duyệt', 'bg-amber-100 text-amber-800'], DA_DUYET: ['Đã duyệt', 'bg-green-100 text-green-800'], TU_CHOI: ['Bị từ chối', 'bg-red-100 text-red-700'] };
+export const TEN_NGON_NGU = { python: 'Python', cpp: 'C++', javascript: 'JavaScript' };
 export const LOAI_HOAT_DONG = { THI_DAU: ['Thi đấu lập trình', 'bg-purple-100 text-purple-800'], HOI_THAO: ['Hội thảo trực tuyến', 'bg-blue-100 text-blue-800'] };
 // Danh sách 6 tháng gần nhất dạng YYYY-MM (cho các trang doanh thu)
 export const dsThangGanDay = (n = 6) => Array.from({ length: n }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
